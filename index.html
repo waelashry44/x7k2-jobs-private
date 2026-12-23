@@ -142,7 +142,7 @@ function render(){
   <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}<span class="badge">${esc(j.track)}</span><span class="badge">${esc(j.scope)}</span><span class="badge">${esc(j.priority)}</span><span class="badge">${esc(j.listing_status||'مفتوح')}</span></div>
   <div class="meta">📍 ${esc(j.location)}<br>🧑‍💻 ${esc(j.experience)}<br>💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)}<br>المصدر: ${esc(j.source)}</div>
   <details><summary>ليه مناسبة والفجوات وطريقة التقديم</summary>
-  <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p></details>
+  <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${j._instinctUrl?`<p><b>رابط Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح إعلان Instinct ↗</a></p>`:''}</details>
   <div class="actions"><a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>
   <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
   <a class="chip" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(j.title+' — '+j.company+'\n'+j.url)}">مشاركة واتساب</a>
@@ -207,19 +207,67 @@ const BOARD='dotnet', SB='https://rvukrayjxnbfqdkpmovx.supabase.co', ANON='eyJhb
 let tab='all', instinctJobs=null, instinctUpdated=null;
 try{const c=JSON.parse(localStorage.getItem('instinct-cache-'+BOARD)||'null');
  if(c){instinctJobs=c.jobs;instinctUpdated=c.updated_at}}catch(e){}
-function normUrl(u){try{const x=new URL(u);return (x.origin+x.pathname).toLowerCase().replace(/\/$/,'')}catch(e){return String(u||'').trim().toLowerCase().replace(/\/$/,'')}}
-function jobKey(j){return j.url?normUrl(j.url):(String(j.title||'')+'|'+String(j.company||'')).toLowerCase()}
+// ---- matching (shared logic; keep identical in both index files) ----
+function normText(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+ .replace(/\.net/g,' net ').replace(/c#/g,' csharp ').replace(/node\.js/g,' nodejs ')
+ .replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+function tokenSet(s,stop){const t=new Set(normText(s).split(/\s+/).filter(Boolean));
+ if(stop)for(const w of stop)t.delete(w);return t}
+const CO_STOP=new Set(['hcm','group','consulting','solutions','solution','services','service','business','technologies','technology','tech','co','company','ltd','llc','inc','corp','talent','codelab','smart','global','digital','عبر','عميل','جهة','غير','مذكورة','مسماة','توظيف','the','and','for']);
+const TITLE_STOP=new Set(['senior','sr','junior','jr','developer','engineer','programmer','full','stack','fullstack','software','development','dev','onsite','remote','work','ksa','saudi','arabia','riyadh','egypt','based','role','job','hiring']);
+function coTokens(c){return tokenSet(c,CO_STOP)}
+function titleTokens(t){let s=tokenSet(t,TITLE_STOP);if(!s.size)s=tokenSet(t);return s}
+function jac(a,b){if(!a.size||!b.size)return 0;let i=0;for(const x of a)if(b.has(x))i++;return i/(a.size+b.size-i)}
+function overlapCoef(a,b){if(!a.size||!b.size)return 0;let i=0;for(const x of a)if(b.has(x))i++;return i/Math.min(a.size,b.size)}
+function companyMatch(a,b){
+ const A=coTokens(a),B=coTokens(b);if(!A.size||!B.size)return false;
+ let inter=[...A].filter(x=>B.has(x));if(!inter.length)return false;
+ if(jac(A,B)>=0.5||overlapCoef(A,B)===1)return true;
+ return jac(A,B)>=0.33&&inter.some(x=>x.length>=5);
+}
+function linkedinId(u){const s=String(u||'');
+ let m=s.match(/jobs\/view\/(?:[^/?#]*-)?(\d{8,})/);if(m)return 'li'+m[1];
+ m=s.match(/activity[-:](\d{8,})/);if(m)return 'act'+m[1];return null}
+function normUrl(u){const s=String(u||'').trim().toLowerCase();
+ if(s.startsWith('mailto:'))return 'mailto:'+s.slice(7).split('?')[0];
+ try{const x=new URL(s);let host=x.hostname.replace(/^www\./,'');
+  if(host.endsWith('linkedin.com'))host='linkedin.com';
+  let p=x.pathname.replace(/\/+$/,'').replace(/\/(apply|new)$/,'');
+  const keep=/apply\.aspx$/.test(p)?x.search:'';
+  return host+p+keep}catch(e){return s.replace(/\/+$/,'')}}
+function pairScore(a,b){
+ const la=linkedinId(a.url),lb=linkedinId(b.url);
+ if(la&&lb&&la===lb)return 100;
+ if(a.url&&b.url&&normUrl(a.url)===normUrl(b.url))return 95;
+ if(!companyMatch(a.company,b.company))return 0;
+ const ta=titleTokens(a.title),tb=titleTokens(b.title);
+ if(normText(a.title)===normText(b.title))return 90;
+ let j=jac(ta,tb),o=overlapCoef(ta,tb);
+ if(Math.min(ta.size,tb.size)<2){const ra=tokenSet(a.title),rb=tokenSet(b.title);
+  j=Math.max(j,jac(ra,rb));o=Math.max(o,overlapCoef(ra,rb))}
+ if(j>=0.5||(o>=0.75&&j>=0.34))return 60+Math.round(30*j);
+ return 0;
+}
+function mergeJobs(cl,ins){
+ const pairs=[];
+ cl.forEach((a,i)=>ins.forEach((b,k)=>{const s=pairScore(a,b);if(s)pairs.push([s,i,k])}));
+ pairs.sort((x,y)=>y[0]-x[0]);
+ const usedC=new Set(),usedI=new Set(),matchOf=new Map();
+ for(const[s,i,k]of pairs){if(usedC.has(i)||usedI.has(k))continue;
+  usedC.add(i);usedI.add(k);matchOf.set(i,k)}
+ const out=cl.map((a,i)=>{
+  if(!matchOf.has(i))return{...a,_src:'Muse'};
+  const b=ins[matchOf.get(i)];
+  return{...a,_src:'both',match:Math.max(a.match||0,b.match||0),
+   _instinctUrl:(b.url&&normUrl(b.url)!==normUrl(a.url))?b.url:null}});
+ ins.forEach((b,k)=>{if(!usedI.has(k))out.push({...b,_src:'instinct'})});
+ return out;
+}
+// ---- end matching ----
 function currentJobs(){
- const cl=(data.jobs||[]).map(j=>({...j,_src:'Muse'}));
- const ins=(instinctJobs||[]).map(j=>({...j,_src:'instinct'}));
- if(tab==='Muse')return cl;
- if(tab==='instinct')return ins;
- const map=new Map();
- for(const j of cl)map.set(jobKey(j),j);
- for(const j of ins){const k=jobKey(j);
-  if(map.has(k)){const e=map.get(k);e._src='both';e.match=Math.max(e.match||0,j.match||0)}
-  else map.set(k,j)}
- return [...map.values()];
+ if(tab==='Muse')return (data.jobs||[]).map(j=>({...j,_src:'Muse'}));
+ if(tab==='instinct')return (instinctJobs||[]).map(j=>({...j,_src:'instinct'}));
+ return mergeJobs(data.jobs||[],instinctJobs||[]);
 }
 async function fetchInstinct(){
  const pw=localStorage.getItem('jobs-pw-v1');
@@ -235,8 +283,9 @@ async function fetchInstinct(){
   instinctJobs=d.jobs||[];instinctUpdated=d.updated_at;
   localStorage.setItem('instinct-cache-'+BOARD,JSON.stringify(d));
   const cl=(data.jobs||[]).length,ins=instinctJobs.length,
-   both=currentJobs().filter(j=>j._src==='both').length;
-  info.innerHTML=`<span id="compareLine">📊 Muse: ${cl} وظيفة • Instinct: ${ins} • مشترك بين الاتنين: ${both}</span><br>`+
+   merged=mergeJobs(data.jobs||[],instinctJobs||[]),
+   both=merged.filter(j=>j._src==='both').length;
+  info.innerHTML=`<span id="compareLine">📊 Muse: ${cl} وظيفة • Instinct: ${ins} • مشترك بين الاتنين: ${both} • الإجمالي بعد الدمج: ${merged.length}</span><br>`+
    (instinctJobs.length?`Instinct رفع ${instinctJobs.length} وظيفة — آخر رفع: ${instinctUpdated?new Date(instinctUpdated).toLocaleString('ar-EG'):''}`:'');
  }catch(e){info.textContent=instinctJobs?'تعذر تحديث بيانات Instinct دلوقتي — ظاهر آخر نسخة محفوظة.':'بيانات Instinct لسه مش متاحة.'}
  render();
