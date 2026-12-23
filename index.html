@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
+<meta name="theme-color" content="#5b6abf">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💼</text></svg>">
 <title>رصد وظائف دوت نت</title>
 <style>
 :root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#232a35;--muted:#667085;--line:#e3e7ee;--indigo:#5b6abf;--indigo-soft:#e9ecf6;--gold:#b98a2f;--gold-soft:#faf3e0}
@@ -87,7 +91,7 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 <div class="chips">
 <select id="track" style="display:none"><option value="">كل المسارات</option><option>Android</option><option>Flutter</option><option>Mobile</option></select>
 <select id="scope" style="display:none"><option value="">كل النطاقات</option><option>عالمي</option><option>السعودية</option><option>مصر</option></select>
-<select id="sort"><option value="match">الأعلى مطابقة</option><option value="new">الأحدث إضافة</option></select>
+<select id="sort"><option value="match">الأعلى مطابقة</option><option value="new">الأحدث إضافة</option><option value="closing">الأقرب إغلاقًا</option></select>
 <button class="chip" id="clear">مسح الفلاتر</button>
 </div>
 <div class="count" id="count"></div>
@@ -127,7 +131,8 @@ function render(){
   if(sc&&j.scope!==sc)return false;
   if(q&&!(j.title+' '+j.company+' '+j.why+' '+j.location).toLowerCase().includes(q))return false;
   return true});
- list.sort((a,b)=>$('sort').value==='new'?(b.added_date||'').localeCompare(a.added_date||'')||b.match-a.match:b.match-a.match);
+ const dl=j=>{const m=((j.gaps||'')+' '+(j.apply||'')+' '+(j.posted||'')).match(/آخر موعد[^0-9]*(\d{4}-\d{2}-\d{2})/);return m?m[1]:'9999'};
+ list.sort((a,b)=>$('sort').value==='new'?(b.added_date||'').localeCompare(a.added_date||'')||b.match-a.match:$('sort').value==='closing'?dl(a).localeCompare(dl(b))||b.match-a.match:b.match-a.match);
  $('count').textContent=`ظاهر ${list.length} من ${jobs.length} وظيفة`;
  $('list').innerHTML=list.length?list.map(j=>{
   const c=choices[j.url]||{};
@@ -198,7 +203,7 @@ autoUnlock();
 document.getElementById('lock').onclick=()=>{localStorage.removeItem('jobs-key-v1');localStorage.removeItem('jobs-pw-v1');location.reload()};
 
 // ---- Instinct tab (merged view) ----
-const BOARD='dotnet', SB='https://rvukrayjxnbfqdkpmovx.supabase.co', ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2dWtyYXlqeG5iZnFka3Btb3Z4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzA4';
+const BOARD='dotnet', SB='https://rvukrayjxnbfqdkpmovx.supabase.co', ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2dWtyYXlqeG5iZnFka3Btb3Z4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzA4ODcsImV4cCI6MjExMTM0Njg4N30.8xpSyh2Cuj6A_gRzmSrBequQL9CFir4Hm_5S7nkVkrg';
 let tab='all', instinctJobs=null, instinctUpdated=null;
 try{const c=JSON.parse(localStorage.getItem('instinct-cache-'+BOARD)||'null');
  if(c){instinctJobs=c.jobs;instinctUpdated=c.updated_at}}catch(e){}
@@ -229,7 +234,10 @@ async function fetchInstinct(){
   const d=await r.json();
   instinctJobs=d.jobs||[];instinctUpdated=d.updated_at;
   localStorage.setItem('instinct-cache-'+BOARD,JSON.stringify(d));
-  info.textContent=instinctJobs.length?`Instinct رفع ${instinctJobs.length} وظيفة — آخر رفع: ${instinctUpdated?new Date(instinctUpdated).toLocaleString('ar-EG'):''}`:'';
+  const cl=(data.jobs||[]).length,ins=instinctJobs.length,
+   both=currentJobs().filter(j=>j._src==='both').length;
+  info.innerHTML=`<span id="compareLine">📊 Muse: ${cl} وظيفة • Instinct: ${ins} • مشترك بين الاتنين: ${both}</span><br>`+
+   (instinctJobs.length?`Instinct رفع ${instinctJobs.length} وظيفة — آخر رفع: ${instinctUpdated?new Date(instinctUpdated).toLocaleString('ar-EG'):''}`:'');
  }catch(e){info.textContent=instinctJobs?'تعذر تحديث بيانات Instinct دلوقتي — ظاهر آخر نسخة محفوظة.':'بيانات Instinct لسه مش متاحة.'}
  render();
 }
