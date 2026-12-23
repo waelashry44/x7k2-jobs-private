@@ -87,7 +87,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 #toast.show{display:flex}#toast button{background:var(--gold);border:0;border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer;margin-inline-start:auto}
 #pwaHint{display:none;background:#eef1fb;border:1px solid #d5dbf5;border-radius:10px;padding:5px 10px;margin:6px 0 0;font-size:13px;align-items:center;gap:8px}
 #pwaHint.show{display:flex}#pwaHint button{margin-inline-start:auto;border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted)}
-#moreBtn{display:block;width:100%;padding:13px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:15.5px;font-weight:700;cursor:pointer;margin:10px 0}
+#pager{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+#pager button{min-width:42px;min-height:42px;padding:6px 10px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:14.5px;font-weight:700;cursor:pointer;color:var(--ink)}
+#pager button.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+#pager button:disabled{opacity:.4;cursor:default}
+#pager .pginfo{width:100%;text-align:center;color:var(--muted);font-size:12.5px}
+#pager .ellipsis{color:var(--muted)}
 .badge.dup{background:#e6f4ea;color:#146c2e;font-weight:700}
 @media print{#gate,.topbar,.tabs,.actions,.notes,#newBanner,header .chips{display:none!important}body{background:#fff}.card{break-inside:avoid}}
 </style>
@@ -144,7 +149,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 const KEY='dotnet-jobs-choices-v1';
 let data={jobs:[],logs:[],sources:[],excluded_examples:[]};
 let choices=JSON.parse(localStorage.getItem(KEY)||'{}');
-let filter='all',srcFilter='all',modeFilter='all',hideApplied=false,lastList=[],newToMe=new Set(),seenReady=false,showCount=30,lastStateKey='';
+let filter='all',srcFilter='all',modeFilter='all',hideApplied=false,lastList=[],newToMe=new Set(),seenReady=false,page=1,lastStateKey='';const PAGE_SIZE=20;
 const modeFilters=[['all','كل الأنماط'],['remote','🏠 ريموت'],['onsite','🏢 حضوري'],['hybrid','🔀 هجين']];
 const filters=[['all','الكل'],['newtome','✨ جديد عليّا'],['new','🆕 جديد اليوم'],['applied','قدّمت'],['pending','لسه ما قدّمتش'],['top','قدّم أولاً'],['follow','⏰ يحتاج متابعة'],['salary','💰 فيه راتب معلن'],['official','🏛️ رابط رسمي']];
 const srcFilters=[['all','الكل'],['Muse','Muse بس'],['instinct','Instinct بس'],['both','مشترك']];
@@ -367,9 +372,11 @@ function render(){
   :b.match-a.match);
  lastList=list;
  const stateKey=[tab,filter,srcFilter,modeFilter,hideApplied,q,tr,sc,sortV].join('|');
- if(stateKey!==lastStateKey){lastStateKey=stateKey;showCount=30;}
- const shown=list.slice(0,showCount);
- $('count').textContent=`عرض ${shown.length} من ${list.length} / ${jobs.length}`;
+ if(stateKey!==lastStateKey){lastStateKey=stateKey;page=1;}
+ const pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+ if(page>pages)page=pages;
+ const shown=list.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
+ $('count').textContent=list.length?`صفحة ${page} من ${pages} • ${list.length} وظيفة`:`0 / ${jobs.length}`;
  $('list').innerHTML=list.length?shown.map(j=>{
   const c=choiceFor(j);
   return `<article class="card ${c.applied?'applied':''}">
@@ -391,9 +398,21 @@ function render(){
   <textarea class="notes" data-notes="${esc(j.url)}" rows="2" placeholder="ملاحظاتك">${esc(c.notes||'')}</textarea>
   ${parseDeadline(j)?`<div class="actions"><button class="chip" data-ics="${esc(j.url)}">📅 ذكّرني قبل الإغلاق</button></div>`:''}</details>
   </article>`}).join(''):(tab==='instinct'&&!(instinctJobs||[]).length?'<div class="empty">Instinct لسه مرفعش حاجه.<br><a href="upload.html">صفحة الرفع</a></div>':'<div class="empty">مفيش وظائف مطابقة للفلتر ده.</div>');
- if(list.length>shown.length){const mb=document.createElement('button');mb.id='moreBtn';
-  mb.textContent=`عرض المزيد (${list.length-shown.length} باقية)`;
-  mb.onclick=()=>{showCount+=30;render()};$('list').appendChild(mb);}
+ if(pages>1){
+  const nums=[];for(let i=1;i<=pages;i++){
+   if(i===1||i===pages||Math.abs(i-page)<=1)nums.push(i);
+   else if(nums[nums.length-1]!=='…')nums.push('…');}
+  const pg=document.createElement('nav');pg.id='pager';pg.setAttribute('aria-label','صفحات الوظائف');
+  pg.innerHTML=`<button data-pg="prev" ${page===1?'disabled':''}>السابق</button>`+
+   nums.map(n=>n==='…'?'<span class="ellipsis">…</span>':
+    `<button data-pg="${n}" class="${n===page?'on':''}" ${n===page?'aria-current="page"':''}>${n}</button>`).join('')+
+   `<button data-pg="next" ${page===pages?'disabled':''}>التالي</button>`+
+   `<div class="pginfo">صفحة ${page} من ${pages} • ${list.length} وظيفة</div>`;
+  $('list').appendChild(pg);
+  pg.querySelectorAll('button[data-pg]').forEach(b=>b.onclick=()=>{
+   page=b.dataset.pg==='prev'?page-1:b.dataset.pg==='next'?page+1:+b.dataset.pg;
+   render();
+   document.getElementById('list').scrollIntoView({behavior:'smooth',block:'start'});});}
  document.querySelectorAll('input[type=checkbox][data-url]').forEach(e=>e.onchange=()=>{
   const j=jobByUrl(e.dataset.url),prev=JSON.parse(JSON.stringify(choices));
   const cur=choiceFor(j);
