@@ -244,6 +244,18 @@ function bestLink(j){
  if(j._src==='both'&&j._instinctUrl){
   return linkRank(j._instinctUrl,j.company).rank>linkRank(j.url,j.company).rank?j._instinctUrl:j.url;}
  return j.url;}
+function isLinkedIn(u){return /(^|\.)linkedin\.com\//i.test(String(u||''))||/lnkd\.in\//i.test(String(u||''))}
+function primaryLink(j){
+ // Wael: one main button -> LinkedIn post/ad; apply link secondary in details
+ if(isLinkedIn(j.post_url))return{url:j.post_url,label:'افتح الإعلان على LinkedIn ↗'};
+ if(isLinkedIn(j.url))return{url:j.url,label:'افتح الإعلان على LinkedIn ↗'};
+ if(isLinkedIn(j._instinctUrl))return{url:j._instinctUrl,label:'افتح الإعلان على LinkedIn ↗'};
+ return{url:bestLink(j),label:'قدّم الآن ↗'};}
+function applyLinksHtml(j){
+ const prim=primaryLink(j).url, v=linkVerdict(j);
+ if(v)return `<div class="verdict-line">⚖️ ${esc(v.text)}</div><p><b>رابط التقديم المباشر — Muse:</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">افتح ↗</a> • <b>رابط التقديم المباشر — Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح ↗</a></p>`;
+ if(j.url&&normUrl(j.url)!==normUrl(prim))return `<p><b>رابط التقديم المباشر:</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">افتح ↗</a></p>`;
+ return '';}
 function isOfficial(j){
  const r=Math.max(linkRank(j.url,j.company).rank,j._instinctUrl?linkRank(j._instinctUrl,j.company).rank:0);
  return r>=7;}
@@ -387,8 +399,8 @@ function render(){
   <details><summary>التفاصيل</summary>
   <p class="meta">🧑‍💻 ${esc(j.experience)} • 💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)} • المصدر: ${esc(j.source)}</p>
   <details><summary>ليه الرقم ده؟ (${j.match}%)</summary><p class="meta">نسبة تقديرية من مطابقة المسمى والمهارات والخبرة مع السيرة الذاتية${j.priority==='قدّم أولاً'?' — ومصنفة «قدّم أولاً»':''}. التفاصيل تحت.</p></details>
-  <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${(()=>{const v=linkVerdict(j);return v?`<div class="verdict-line">⚖️ ${esc(v.text)}</div><p><b>رابط Muse:</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">افتح ↗</a> • <b>رابط Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح ↗</a></p>`:''})()}</details>
-  <div class="actions">${(()=>{const v=linkVerdict(j);const post=(j.post_url&&j.post_url!==j.url)?`<a class="apply alt" href="${esc(j.post_url)}" target="_blank" rel="noopener">الإعلان على LinkedIn ↗</a>`:'';if(!v)return `<a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>`+post;const ca=v.winner==='instinct'?'apply alt':'apply',cb=v.winner==='Muse'?'apply alt':'apply';return `<a class="${ca}" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم — رابط Muse ↗</a><a class="${cb}" href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">قدّم — رابط Instinct ↗</a>`+post})()}
+  <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${applyLinksHtml(j)}</details>
+  <div class="actions">${(()=>{const p=primaryLink(j);return `<a class="apply" href="${esc(p.url)}" target="_blank" rel="noopener">${p.label}</a>`})()}
   <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
   </div>
   <details><summary>حالة وملاحظات ومشاركة</summary>
