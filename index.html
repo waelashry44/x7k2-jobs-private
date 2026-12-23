@@ -12,25 +12,37 @@
 <style>
 :root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#232a35;--muted:#667085;--line:#e3e7ee;--indigo:#5b6abf;--indigo-soft:#e9ecf6;--gold:#b98a2f;--gold-soft:#faf3e0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
-.wrap{max-width:880px;margin:0 auto;padding:16px 14px 48px}
-header{background:var(--indigo-soft);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
-h1{margin:0 0 2px;font-size:22px}header p{margin:0;color:var(--muted);line-height:1.7}
-.progress{height:8px;background:#fff;border-radius:99px;margin-top:14px;overflow:hidden}.progress i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin:12px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px;cursor:pointer;text-align:center;min-height:56px}
-.stat b{display:block;font-size:19px}.stat span{color:var(--muted);font-size:12px}.stat.on{border-color:var(--indigo);box-shadow:0 0 0 2px var(--indigo-soft)}
-.bar{position:static;background:var(--bg);padding:10px 0;z-index:5}
-input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:9px 14px;cursor:pointer;font-size:14.5px;min-height:42px;display:inline-flex;align-items:center}
+.wrap{max-width:880px;margin:0 auto;padding:8px 10px 40px}
+header{display:flex;align-items:center;gap:8px;padding:2px 2px 6px}
+header .tools{margin-inline-start:auto;margin-top:0;position:relative}
+header .tools summary{list-style:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13.5px;color:var(--ink)}
+header .tools .panel{position:absolute;inset-inline-end:0;top:42px;width:min(88vw,360px);background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;z-index:20;box-shadow:0 10px 30px rgba(20,30,60,.14)}
+h1{margin:0;font-size:17px;white-space:nowrap}header p{margin:0;color:var(--muted);font-size:12px;white-space:nowrap}
+.progress{height:6px;background:#eef1f6;border-radius:99px;margin:8px 0;overflow:hidden}.progress i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 2px;cursor:pointer;text-align:center;min-height:44px}
+.stat b{display:block;font-size:16px}.stat span{color:var(--muted);font-size:12px}.stat.on{border-color:var(--indigo);box-shadow:0 0 0 2px var(--indigo-soft)}
+.topbar{position:sticky;top:0;background:var(--bg);z-index:10;padding:4px 0 6px}
+.searchrow{display:flex;gap:6px;margin-top:6px}
+.searchrow input{flex:1;min-width:0}
+#filterBtn{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:12px;padding:0 14px;font-size:15px;font-weight:700;cursor:pointer;min-height:44px}
+#filterBtn .fbadge{background:var(--indigo);color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-inline-start:4px}
+#filterPanel{display:none;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:6px}
+#filterPanel.open{display:block}
+.quick{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;padding:6px 0 0;scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.quick .chip{flex:0 0 auto;min-height:34px;padding:5px 12px;font-size:13.5px}
+input[type=search]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff;min-height:44px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 12px;cursor:pointer;font-size:14px;min-height:38px;display:inline-flex;align-items:center}
 .chip.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
 select{padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
-.count{color:var(--muted);margin:8px 2px;font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.count{color:var(--muted);margin:3px 2px 0;font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
 .card.applied{border-color:#c9d2f2;background:#fbfcff}
 .top{display:flex;gap:12px;align-items:flex-start}
-.ring{flex:0 0 56px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:conic-gradient(var(--gold) calc(var(--p)*1%),#eceff5 0)}
-.ring i{background:#fff;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px}
+.ring{flex:0 0 48px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:conic-gradient(var(--gold) calc(var(--p)*1%),#eceff5 0)}
+.ring i{background:#fff;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px}
 h2{margin:0 0 4px;font-size:18px;line-height:1.5}.co{color:var(--muted)}
 .badges{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .badge{background:var(--indigo-soft);border-radius:99px;padding:3px 10px;font-size:12.5px}
@@ -52,8 +64,8 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 #gate input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin:14px 0;text-align:center}
 #gate button{width:100%;padding:12px;border:0;border-radius:12px;background:var(--indigo);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 #gateErr{color:#b3261e;min-height:22px}
-.tabs{display:flex;gap:8px;margin:14px 0 0}
-.tabs button{flex:1;padding:12px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin:0}
+.tabs button{flex:1;padding:8px;min-height:40px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;color:var(--muted)}
 .tabs button.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
 .badge.src-Muse{background:#e9ecf6;color:#3d4a9e;font-weight:700}
 .badge.src-instinct{background:#e6f4ea;color:#1e7d46;font-weight:700}
@@ -65,12 +77,13 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 .badge.dl-red{background:#fde8e5;color:#b3261e;font-weight:700}
 .badge.dl-amber{background:#fef3d8;color:#8a5a00;font-weight:700}
 .badge.dl-ok{background:#eef1f6;color:#44506b}
-#newBanner{display:none;background:var(--gold-soft);border:1px solid #ecd9a8;border-radius:14px;padding:12px 14px;margin:14px 0;align-items:center;gap:10px;flex-wrap:wrap}
+#newBanner{display:none;background:var(--gold-soft);border:1px solid #ecd9a8;border-radius:10px;padding:5px 10px;margin:6px 0 0;align-items:center;gap:8px;flex-wrap:nowrap;font-size:13.5px;overflow-x:auto;white-space:nowrap}
+#newBanner .chip{min-height:30px;padding:3px 10px;font-size:13px}
 #newBanner.show{display:flex}
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#e7ebf2,#f4f6fa,#e7ebf2);background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}
 @keyframes sh{to{background-position:-200% 0}}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.stat:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-@media print{#gate,.bar,.tabs,.actions,.notes,#newBanner,header .chips{display:none!important}body{background:#fff}.card{break-inside:avoid}}
+@media print{#gate,.topbar,.tabs,.actions,.notes,#newBanner,header .chips{display:none!important}body{background:#fff}.card{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -86,21 +99,21 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <header>
 <h1>رصد وظائف دوت نت 💻</h1>
 <p id="updated"></p>
-<div class="progress"><i id="prog"></i></div>
-<p id="extra"></p>
-<div class="chips"><button class="chip" id="copyToday">📋 نسخ قائمة التقديم اليوم</button><button class="chip" id="exportCsv">تصدير CSV</button><button class="chip" id="hideApplied" aria-pressed="false">إخفاء اللي قدّمت عليهم</button></div><details class="tools"><summary>أدوات</summary><div class="chips"><button class="chip" id="export">تصدير اختياراتي</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label><button class="chip" id="lock">🔒 قفل</button></div></details>
+<details class="tools"><summary>⚙️ أدوات</summary><div class="panel"><div class="progress"><i id="prog"></i></div>
+<p id="extra" style="white-space:normal;font-size:13.5px;line-height:1.7"></p>
+<div class="chips"><button class="chip" id="copyToday">📋 نسخ قائمة التقديم اليوم</button><button class="chip" id="exportCsv">تصدير CSV</button><button class="chip" id="hideApplied" aria-pressed="false">إخفاء اللي قدّمت عليهم</button><button class="chip" id="export">تصدير اختياراتي</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label><button class="chip" id="lock">🔒 قفل</button></div></div></details>
 </header>
 
+<div class="topbar">
 <div class="tabs" id="tabs" role="tablist" aria-label="مصدر الوظائف">
 <button data-tab="all" class="on" role="tab" aria-selected="true">الكل</button>
 <button data-tab="Muse" role="tab" aria-selected="false">Muse</button>
 <button data-tab="instinct" role="tab" aria-selected="false">Instinct</button>
 </div>
-<div id="newBanner" role="status"></div>
-<div class="count" id="instinctInfo" aria-live="polite"></div>
+<div class="searchrow"><input type="search" id="q" aria-label="بحث" placeholder="ابحث…"><button id="filterBtn" aria-expanded="false" aria-controls="filterPanel">فلاتر<span class="fbadge" id="filterBadge" hidden></span></button></div>
+<div class="quick" id="quickChips" role="group" aria-label="فلاتر سريعة"></div>
+<div id="filterPanel">
 <div class="stats" id="stats"></div>
-<div class="bar">
-<input type="search" id="q" aria-label="بحث" placeholder="ابحث باسم الشركة أو المسمى أو المهارة أو المصدر…">
 <div class="chips" id="chips" role="group" aria-label="فلاتر"></div>
 <div class="chips" id="srcChips" role="group" aria-label="فلتر المصدر"></div>
 <div class="chips">
@@ -109,6 +122,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <select id="sort" aria-label="الترتيب"><option value="match">الأعلى مطابقة</option><option value="new">الأحدث إضافة</option><option value="closing">الأقرب إغلاقًا</option></select>
 <button class="chip" id="clear">مسح الفلاتر</button>
 </div>
+</div>
+<div id="newBanner" role="status"></div>
+<div class="count" id="instinctInfo" aria-live="polite"></div>
 <div class="count" id="count"></div>
 </div>
 <main id="list"><div class="empty">جاري تحميل الوظائف…</div></main>
@@ -231,6 +247,9 @@ function render(){
  const stats=[['all',jobs.length,'إجمالي الوظائف'],['new',jobs.filter(j=>j.is_new).length,'جديد اليوم'],['applied',jobs.filter(applied).length,'قدّمت'],['pending',jobs.filter(j=>!applied(j)).length,'لسه'],['top',jobs.filter(j=>j.priority==='قدّم أولاً').length,'قدّم أولاً'],['follow',jobs.filter(needsFollow).length,'⏰ يحتاج متابعة']];
  $('stats').innerHTML=stats.map(s=>`<div class="stat ${filter===s[0]?'on':''}" data-f="${s[0]}" role="button" tabindex="0" aria-pressed="${filter===s[0]}" aria-label="فلتر ${s[2]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
  $('chips').innerHTML=filters.map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}</button>`).join('');
+ $('quickChips').innerHTML=[['newtome','✨ جديد عليّا'],['top','⭐ قدّم أولاً'],['follow','⏰ متابعة']].map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}${f[0]==='follow'&&jobs.filter(needsFollow).length?' ('+jobs.filter(needsFollow).length+')':''}</button>`).join('');
+ const activeN=(filter!=='all')+(tab==='all'&&srcFilter!=='all')+hideApplied+!!$('track').value+!!$('scope').value+($('sort').value!=='match')+!!$('q').value.trim();
+ const fbadge=$('filterBadge');fbadge.hidden=!activeN;fbadge.textContent=activeN;
  $('srcChips').style.display=tab==='all'?'flex':'none';
  $('srcChips').innerHTML=srcFilters.map(f=>`<button class="chip ${srcFilter===f[0]?'on':''}" data-src="${f[0]}" aria-pressed="${srcFilter===f[0]}">${f[1]}</button>`).join('');
  document.querySelectorAll('[data-src]').forEach(e=>e.onclick=()=>{srcFilter=e.dataset.src;render()});
@@ -289,6 +308,7 @@ function render(){
  $('sources').innerHTML=`<p>المصادر: ${esc((data.sources||[]).join('، '))}</p><p>مستبعد عمدًا: ${esc((data.excluded_examples||[]).join('؛ '))}</p><p>نسبة المطابقة تقديرية.</p>`;
 }
 ['q','track','scope','sort'].forEach(id=>$(id).addEventListener('input',render));
+$('filterBtn').onclick=()=>{const p=$('filterPanel'),open=p.classList.toggle('open');$('filterBtn').setAttribute('aria-expanded',String(open))};
 $('clear').onclick=()=>{filter='all';srcFilter='all';hideApplied=false;$('hideApplied').classList.remove('on');$('hideApplied').setAttribute('aria-pressed','false');$('q').value='';$('track').value='';$('scope').value='';render()};
 $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(choices,null,1)],{type:'application/json'}));a.download='my-job-choices.json';a.click()};
 $('hideApplied').onclick=()=>{hideApplied=!hideApplied;$('hideApplied').classList.toggle('on',hideApplied);$('hideApplied').setAttribute('aria-pressed',String(hideApplied));render()};
