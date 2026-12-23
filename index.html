@@ -83,6 +83,12 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#e7ebf2,#f4f6fa,#e7ebf2);background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}
 @keyframes sh{to{background-position:-200% 0}}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.stat:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#toast{position:fixed;bottom:16px;inset-inline:16px;max-width:520px;margin:auto;background:#232a35;color:#fff;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;z-index:60;font-size:14.5px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#toast.show{display:flex}#toast button{background:var(--gold);border:0;border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer;margin-inline-start:auto}
+#pwaHint{display:none;background:#eef1fb;border:1px solid #d5dbf5;border-radius:10px;padding:5px 10px;margin:6px 0 0;font-size:13px;align-items:center;gap:8px}
+#pwaHint.show{display:flex}#pwaHint button{margin-inline-start:auto;border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted)}
+#moreBtn{display:block;width:100%;padding:13px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:15.5px;font-weight:700;cursor:pointer;margin:10px 0}
+.badge.dup{background:#e6f4ea;color:#146c2e;font-weight:700}
 @media print{#gate,.topbar,.tabs,.actions,.notes,#newBanner,header .chips{display:none!important}body{background:#fff}.card{break-inside:avoid}}
 </style>
 </head>
@@ -116,14 +122,16 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <div class="stats" id="stats"></div>
 <div class="chips" id="chips" role="group" aria-label="فلاتر"></div>
 <div class="chips" id="srcChips" role="group" aria-label="فلتر المصدر"></div>
+<div class="chips" id="modeChips" role="group" aria-label="نمط العمل"></div>
 <div class="chips">
 <select id="track" style="display:none"><option value="">كل المسارات</option><option>Android</option><option>Flutter</option><option>Mobile</option></select>
 <select id="scope" style="display:none"><option value="">كل النطاقات</option><option>عالمي</option><option>السعودية</option><option>مصر</option></select>
-<select id="sort" aria-label="الترتيب"><option value="match">الأعلى مطابقة</option><option value="new">الأحدث إضافة</option><option value="closing">الأقرب إغلاقًا</option></select>
+<select id="sort" aria-label="الترتيب"><option value="match">الأعلى مطابقة</option><option value="new">الأحدث إضافة</option><option value="closing">الأقرب إغلاقًا</option><option value="salary">الأعلى راتبًا</option><option value="recent">الأحدث رفعًا</option></select>
 <button class="chip" id="clear">مسح الفلاتر</button>
 </div>
 </div>
 <div id="newBanner" role="status"></div>
+<div id="pwaHint"><span>📱 أضف الصفحة للشاشة الرئيسية من قائمة المتصفح لفتحها بسرعة</span><button id="pwaDismiss" aria-label="إغلاق">✕</button></div>
 <div class="count" id="instinctInfo" aria-live="polite"></div>
 <div class="count" id="count"></div>
 </div>
@@ -131,15 +139,66 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <section class="box"><details><summary><b>سجل التحديثات</b></summary><div id="logs"></div></details></section>
 <section class="box"><details><summary><b>المصادر</b></summary><div id="sources"></div></details></section>
 </div>
+<div id="toast" role="status"></div>
 <script>
 const KEY='dotnet-jobs-choices-v1';
 let data={jobs:[],logs:[],sources:[],excluded_examples:[]};
 let choices=JSON.parse(localStorage.getItem(KEY)||'{}');
-let filter='all',srcFilter='all',hideApplied=false,lastList=[],newToMe=new Set(),seenReady=false;
+let filter='all',srcFilter='all',modeFilter='all',hideApplied=false,lastList=[],newToMe=new Set(),seenReady=false,showCount=30,lastStateKey='';
+const modeFilters=[['all','كل الأنماط'],['remote','🏠 ريموت'],['onsite','🏢 حضوري'],['hybrid','🔀 هجين']];
 const filters=[['all','الكل'],['newtome','✨ جديد عليّا'],['new','🆕 جديد اليوم'],['applied','قدّمت'],['pending','لسه ما قدّمتش'],['top','قدّم أولاً'],['follow','⏰ يحتاج متابعة'],['salary','💰 فيه راتب معلن'],['official','🏛️ رابط رسمي']];
 const srcFilters=[['all','الكل'],['Muse','Muse بس'],['instinct','Instinct بس'],['both','مشترك']];
 const $=id=>document.getElementById(id);
-function save(){localStorage.setItem(KEY,JSON.stringify(choices))}
+function save(){localStorage.setItem(KEY,JSON.stringify(choices));_choiceIdx=null}
+// ---- applied choices: survive URL form changes & merged duplicates ----
+let _choiceIdx=null;
+function choiceIndex(){
+ if(_choiceIdx)return _choiceIdx;
+ const byNorm=new Map(),byLi=new Map(),byTC=new Map();
+ for(const[k,v]of Object.entries(choices)){
+  if(!v||typeof v!=='object')continue;
+  byNorm.set(normUrl(k),k);
+  const li=linkedinId(k);if(li)byLi.set(li,k);
+  if(v._title&&v._company)byTC.set(normText(v._title)+'|'+normText(v._company),k);}
+ return _choiceIdx={byNorm,byLi,byTC};}
+function choiceKeysFor(j){
+ const idx=choiceIndex(),keys=[];
+ for(const u of[j.url,j._instinctUrl]){if(!u)continue;
+  if(choices[u]&&!keys.includes(u))keys.push(u);
+  const n=idx.byNorm.get(normUrl(u));if(n&&!keys.includes(n))keys.push(n);
+  const li=linkedinId(u),lk=li&&idx.byLi.get(li);if(lk&&!keys.includes(lk))keys.push(lk);}
+ const tc=idx.byTC.get(normText(j.title)+'|'+normText(j.company));
+ if(tc&&!keys.includes(tc))keys.push(tc);
+ return keys;}
+const STATUS_RANK={'لم أقدّم بعد':0,'قدّمت':1,'مرفوض':2,'مقابلة':3,'عرض':4};
+function mergeChoiceEntries(entries){
+ const out={};
+ for(const e of entries){if(!e)continue;
+  out.applied=out.applied||!!e.applied;
+  if((STATUS_RANK[e.status]||0)>=(STATUS_RANK[out.status]||0)&&e.status)out.status=e.status;
+  if(e.date&&(!out.date||e.date<out.date))out.date=e.date;
+  if(e.notes&&!(out.notes||'').includes(e.notes))out.notes=out.notes?out.notes+'\n'+e.notes:e.notes;
+  for(const k of['_title','_company'])if(e[k])out[k]=e[k];}
+ if(out.applied&&!out.status)out.status='قدّمت';
+ return out;}
+function choiceFor(j){const ks=choiceKeysFor(j);
+ return ks.length?mergeChoiceEntries(ks.map(k=>choices[k])):{};}
+function setChoice(j,patch){
+ const ks=choiceKeysFor(j),merged=mergeChoiceEntries(ks.map(k=>choices[k]));
+ for(const k of ks)if(k!==j.url)delete choices[k];
+ choices[j.url]={...merged,...patch,_title:j.title,_company:j.company};
+ save();}
+function migrateChoices(){
+ // rekey old entries (old URL forms / Instinct link) onto current canonical URL
+ let changed=false;
+ for(const j of allMerged()){
+  const ks=choiceKeysFor(j);
+  if(ks.length&&(ks.length>1||ks[0]!==j.url)){
+   const merged=mergeChoiceEntries(ks.map(k=>choices[k]));
+   for(const k of ks)delete choices[k];
+   choices[j.url]={...merged,_title:j.title,_company:j.company};changed=true;}}
+ if(changed)save();}
+function jobByUrl(u){return lastList.find(j=>j.url===u)||allMerged().find(j=>j.url===u)||{url:u,title:'',company:''}}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 // ---- which apply link is better (merged Muse+Instinct cards) ----
 function linkRank(url,company){
@@ -239,22 +298,46 @@ function renderBanner(){
  $('bannerShow').onclick=()=>{filter='newtome';render();document.getElementById('list').scrollIntoView({behavior:'smooth'})};
  $('bannerDismiss').onclick=markSeen;}
 function isNewToMe(j){return newToMe.has(seenKey(j))}
-function applied(j){return !!(choices[j.url]&&choices[j.url].applied)}
-function needsFollow(j){const c=choices[j.url]||{};return c.applied&&(!c.status||c.status==='قدّمت')&&c.date&&(Date.now()-new Date(c.date))/864e5>=7}
-function appliedThisWeek(j){const c=choices[j.url]||{};return c.applied&&c.date&&(Date.now()-new Date(c.date))/864e5<7}
+function applied(j){return !!choiceFor(j).applied}
+function needsFollow(j){const c=choiceFor(j);return c.applied&&(!c.status||c.status==='قدّمت')&&c.date&&(Date.now()-new Date(c.date))/864e5>=7}
+function appliedThisWeek(j){const c=choiceFor(j);return c.applied&&c.date&&(Date.now()-new Date(c.date))/864e5<7}
+function parseSalary(j){
+ const s=String(j.salary||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g,'');
+ if(!/\d/.test(s)||/^غير معلن/.test(s))return 0;
+ const nums=[...s.matchAll(/(\d+(?:\.\d+)?)\s*(k|ألف|الف)?/gi)]
+  .map(m=>parseFloat(m[1])*(m[2]?1000:1)).filter(n=>n>=100);
+ if(!nums.length)return 0;
+ let v=Math.max(...nums);
+ if(/\$|usd|دولار/i.test(s))v*=3.75;
+ else if(/egp|جنيه|ج\.م/i.test(s))v*=0.08;
+ if(/سنوي|annual|year|\/yr/i.test(s))v/=12;
+ return v;}
+function workModes(j){
+ const t=(j.location+' '+j.title+' '+(j.why||'')+' '+(j.gaps||'')+' '+(j.apply||'')+' '+(j.scope||'')).toLowerCase();
+ const modes=new Set();
+ if(/هجين|hybrid/.test(t))modes.add('hybrid');
+ if(/ريموت|عن بُعد|عن بعد|remote|work from home|wfh/.test(t))modes.add('remote');
+ if(/حضوري|onsite|on-site|on site|من المكتب|مقر الشركة/.test(t))modes.add('onsite');
+ if(j.scope&&!modes.has('onsite'))modes.add('remote');
+ return modes;}
+function recentTs(j){
+ const cands=[j.added_date,j._added].filter(Boolean).map(d=>Date.parse(d)).filter(n=>!isNaN(n));
+ return cands.length?Math.max(...cands):0;}
 function render(){
  const jobs=currentJobs();
  const stats=[['all',jobs.length,'إجمالي الوظائف'],['new',jobs.filter(j=>j.is_new).length,'جديد اليوم'],['applied',jobs.filter(applied).length,'قدّمت'],['pending',jobs.filter(j=>!applied(j)).length,'لسه'],['top',jobs.filter(j=>j.priority==='قدّم أولاً').length,'قدّم أولاً'],['follow',jobs.filter(needsFollow).length,'⏰ يحتاج متابعة']];
  $('stats').innerHTML=stats.map(s=>`<div class="stat ${filter===s[0]?'on':''}" data-f="${s[0]}" role="button" tabindex="0" aria-pressed="${filter===s[0]}" aria-label="فلتر ${s[2]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
  $('chips').innerHTML=filters.map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}</button>`).join('');
  $('quickChips').innerHTML=[['newtome','✨ جديد عليّا'],['top','⭐ قدّم أولاً'],['follow','⏰ متابعة']].map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}${f[0]==='follow'&&jobs.filter(needsFollow).length?' ('+jobs.filter(needsFollow).length+')':''}</button>`).join('');
- const activeN=(filter!=='all')+(tab==='all'&&srcFilter!=='all')+hideApplied+!!$('track').value+!!$('scope').value+($('sort').value!=='match')+!!$('q').value.trim();
+ const activeN=(filter!=='all')+(tab==='all'&&srcFilter!=='all')+(modeFilter!=='all')+hideApplied+!!$('track').value+!!$('scope').value+($('sort').value!=='match')+!!$('q').value.trim();
  const fbadge=$('filterBadge');fbadge.hidden=!activeN;fbadge.textContent=activeN;
  $('srcChips').style.display=tab==='all'?'flex':'none';
  $('srcChips').innerHTML=srcFilters.map(f=>`<button class="chip ${srcFilter===f[0]?'on':''}" data-src="${f[0]}" aria-pressed="${srcFilter===f[0]}">${f[1]}</button>`).join('');
  document.querySelectorAll('[data-src]').forEach(e=>e.onclick=()=>{srcFilter=e.dataset.src;render()});
+ $('modeChips').innerHTML=modeFilters.map(f=>`<button class="chip ${modeFilter===f[0]?'on':''}" data-mode="${f[0]}" aria-pressed="${modeFilter===f[0]}">${f[1]}</button>`).join('');
+ document.querySelectorAll('[data-mode]').forEach(e=>e.onclick=()=>{modeFilter=e.dataset.mode;render()});
  document.querySelectorAll('[data-f]').forEach(e=>{e.onclick=()=>{filter=e.dataset.f;render()};e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();filter=e.dataset.f;render()}}});
- $('extra').innerHTML=`قدّمت ${jobs.filter(applied).length} من ${jobs.length} • هذا الأسبوع: ${jobs.filter(appliedThisWeek).length} • مقابلات/عروض: ${jobs.filter(j=>['مقابلة','عرض'].includes((choices[j.url]||{}).status)).length} `+
+ $('extra').innerHTML=`قدّمت ${jobs.filter(applied).length} من ${jobs.length} • هذا الأسبوع: ${jobs.filter(appliedThisWeek).length} • مقابلات/عروض: ${jobs.filter(j=>['مقابلة','عرض'].includes(choiceFor(j).status)).length} `+
      (jobs.filter(needsFollow).length?`<button class="chip" id="followBtn">⏰ يحتاج متابعة (${jobs.filter(needsFollow).length})</button>`:'');
  const fb=$('followBtn');if(fb)fb.onclick=()=>{filter='follow';render()};
  $('prog').style.width=(jobs.length?jobs.filter(applied).length/jobs.length*100:0)+'%';
@@ -270,23 +353,33 @@ function render(){
   if(filter==='official'&&!isOfficial(j))return false;
   if(tab==='all'&&srcFilter!=='all'&&j._src!==srcFilter)return false;
   if(hideApplied&&applied(j))return false;
+  if(modeFilter!=='all'&&!workModes(j).has(modeFilter))return false;
   if(tr&&j.track!==tr)return false;
   if(sc&&j.scope!==sc)return false;
   if(q&&!(j.title+' '+j.company+' '+(j.why||'')+' '+(j.location||'')+' '+(j.source||'')+' '+(j.track||'')+' '+(j.scope||'')).toLowerCase().includes(q))return false;
   return true});
  const dl=j=>{const d=parseDeadline(j);return d?d.getTime():Infinity};
- list.sort((a,b)=>$('sort').value==='new'?(b.added_date||'').localeCompare(a.added_date||'')||b.match-a.match:$('sort').value==='closing'?dl(a)-dl(b)||b.match-a.match:b.match-a.match);
+ const sortV=$('sort').value;
+ list.sort((a,b)=>sortV==='new'?(b.added_date||'').localeCompare(a.added_date||'')||b.match-a.match
+  :sortV==='closing'?dl(a)-dl(b)||b.match-a.match
+  :sortV==='salary'?parseSalary(b)-parseSalary(a)||b.match-a.match
+  :sortV==='recent'?recentTs(b)-recentTs(a)||b.match-a.match
+  :b.match-a.match);
  lastList=list;
- $('count').textContent=`${list.length} / ${jobs.length}`;
- $('list').innerHTML=list.length?list.map(j=>{
-  const c=choices[j.url]||{};
+ const stateKey=[tab,filter,srcFilter,modeFilter,hideApplied,q,tr,sc,sortV].join('|');
+ if(stateKey!==lastStateKey){lastStateKey=stateKey;showCount=30;}
+ const shown=list.slice(0,showCount);
+ $('count').textContent=`عرض ${shown.length} من ${list.length} / ${jobs.length}`;
+ $('list').innerHTML=list.length?shown.map(j=>{
+  const c=choiceFor(j);
   return `<article class="card ${c.applied?'applied':''}">
   <div class="top"><div class="ring" style="--p:${j.match}"><i>${j.match}%</i></div>
   <div><h2>${esc(j.title)}</h2><div class="co">${esc(j.company)}</div></div></div>
-  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">${esc(v.short)}</span>`:''})()}${isNewToMe(j)?'<span class="badge new">✨ جديد عليّا</span>':''}${deadlineBadge(j)}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}${j.priority==='قدّم أولاً'?'<span class="badge new">⭐ قدّم أولاً</span>':''}${j.listing_status&&j.listing_status!=='مفتوح'?`<span class="badge">${esc(j.listing_status)}</span>`:''}</div>
+  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">${esc(v.short)}</span>`:''})()}${isNewToMe(j)?'<span class="badge new">✨ جديد عليّا</span>':''}${deadlineBadge(j)}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}${c.applied&&j._src==='both'?'<span class="badge dup">✓ قدّمت عليها قبل كده</span>':''}${j.priority==='قدّم أولاً'?'<span class="badge new">⭐ قدّم أولاً</span>':''}${j.listing_status&&j.listing_status!=='مفتوح'?`<span class="badge">${esc(j.listing_status)}</span>`:''}</div>
   <div class="meta">📍 ${esc(j.location)}${hasSalary(j)?' • 💰 '+esc(j.salary):''}</div>
   <details><summary>التفاصيل</summary>
   <p class="meta">🧑‍💻 ${esc(j.experience)} • 💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)} • المصدر: ${esc(j.source)}</p>
+  <details><summary>ليه الرقم ده؟ (${j.match}%)</summary><p class="meta">نسبة تقديرية من مطابقة المسمى والمهارات والخبرة مع السيرة الذاتية${j.priority==='قدّم أولاً'?' — ومصنفة «قدّم أولاً»':''}. التفاصيل تحت.</p></details>
   <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${(()=>{const v=linkVerdict(j);return v?`<div class="verdict-line">⚖️ ${esc(v.text)}</div><p><b>رابط Muse:</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">افتح ↗</a> • <b>رابط Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح ↗</a></p>`:''})()}</details>
   <div class="actions">${(()=>{const v=linkVerdict(j);if(!v)return `<a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>`;const ca=v.winner==='instinct'?'apply alt':'apply',cb=v.winner==='Muse'?'apply alt':'apply';return `<a class="${ca}" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم — رابط Muse ↗</a><a class="${cb}" href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">قدّم — رابط Instinct ↗</a>`})()}
   <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
@@ -295,23 +388,49 @@ function render(){
   <div class="actions"><select data-status="${esc(j.url)}" aria-label="حالة التقديم">${['لم أقدّم بعد','قدّمت','مقابلة','عرض','مرفوض'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select>
   <a class="chip" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(j.title+' — '+j.company+'\n'+bestLink(j))}">واتساب</a>
   <button class="chip" data-copy="${esc(j.title)} — ${esc(j.company)} ${esc(bestLink(j))}">نسخ</button></div>
-  <textarea class="notes" data-notes="${esc(j.url)}" rows="2" placeholder="ملاحظاتك">${esc(c.notes||'')}</textarea></details>
+  <textarea class="notes" data-notes="${esc(j.url)}" rows="2" placeholder="ملاحظاتك">${esc(c.notes||'')}</textarea>
+  ${parseDeadline(j)?`<div class="actions"><button class="chip" data-ics="${esc(j.url)}">📅 ذكّرني قبل الإغلاق</button></div>`:''}</details>
   </article>`}).join(''):(tab==='instinct'&&!(instinctJobs||[]).length?'<div class="empty">Instinct لسه مرفعش حاجه.<br><a href="upload.html">صفحة الرفع</a></div>':'<div class="empty">مفيش وظائف مطابقة للفلتر ده.</div>');
+ if(list.length>shown.length){const mb=document.createElement('button');mb.id='moreBtn';
+  mb.textContent=`عرض المزيد (${list.length-shown.length} باقية)`;
+  mb.onclick=()=>{showCount+=30;render()};$('list').appendChild(mb);}
  document.querySelectorAll('input[type=checkbox][data-url]').forEach(e=>e.onchange=()=>{
-  const u=e.dataset.url;choices[u]={...(choices[u]||{}),applied:e.checked,status:e.checked?'قدّمت':'لم أقدّم بعد',date:e.checked?new Date().toISOString().slice(0,10):null};save();render()});
+  const j=jobByUrl(e.dataset.url),prev=JSON.parse(JSON.stringify(choices));
+  const cur=choiceFor(j);
+  setChoice(j,{applied:e.checked,status:e.checked?(cur.status&&cur.status!=='لم أقدّم بعد'?cur.status:'قدّمت'):'لم أقدّم بعد',
+   date:e.checked?(cur.date||new Date().toISOString().slice(0,10)):null});
+  render();showToast(e.checked?'اتسجلت «قدّمت» ✓':'اتشالت علامة التقديم',prev)});
  document.querySelectorAll('[data-status]').forEach(e=>e.onchange=()=>{
-  const u=e.dataset.status;choices[u]={...(choices[u]||{}),status:e.value,applied:e.value!=='لم أقدّم بعد'};save();render()});
+  const j=jobByUrl(e.dataset.status),cur=choiceFor(j);
+  setChoice(j,{status:e.value,applied:e.value!=='لم أقدّم بعد',
+   date:e.value!=='لم أقدّم بعد'?(cur.date||new Date().toISOString().slice(0,10)):cur.date||null});render()});
  document.querySelectorAll('[data-copy]').forEach(e=>e.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(e.dataset.copy);e.textContent='اتنسخ ✓'});
  document.querySelectorAll('[data-notes]').forEach(e=>e.oninput=()=>{
-  const u=e.dataset.notes;choices[u]={...(choices[u]||{}),notes:e.value};save()});
+  setChoice(jobByUrl(e.dataset.notes),{notes:e.value})});
+ document.querySelectorAll('[data-ics]').forEach(e=>e.onclick=()=>{
+  const j=jobByUrl(e.dataset.ics),d=parseDeadline(j);if(!d)return;
+  const rem=new Date(d);rem.setDate(rem.getDate()-1);rem.setHours(9,0,0,0);
+  const f=x=>x.getFullYear()+String(x.getMonth()+1).padStart(2,'0')+String(x.getDate()).padStart(2,'0')+'T'+String(x.getHours()).padStart(2,'0')+String(x.getMinutes()).padStart(2,'0')+'00';
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//jobs//AR','BEGIN:VEVENT',
+   'UID:'+Date.now()+'@jobs','DTSTAMP:'+f(new Date()),'DTSTART:'+f(rem),
+   'SUMMARY:آخر موعد بكرة: '+j.title+' — '+j.company,
+   'DESCRIPTION:قدّم النهارده: '+bestLink(j),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
+  a.download='deadline-reminder.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)});
  $('logs').innerHTML=(data.logs||[]).map(l=>`<div>🗓️ ${esc(l.date)} — جديد: ${l.new_jobs}، مغلق: ${l.closed_jobs}. ${esc(l.notes||'')}</div>`).join('');
  $('sources').innerHTML=`<p>المصادر: ${esc((data.sources||[]).join('، '))}</p><p>مستبعد عمدًا: ${esc((data.excluded_examples||[]).join('؛ '))}</p><p>نسبة المطابقة تقديرية.</p>`;
 }
 ['q','track','scope','sort'].forEach(id=>$(id).addEventListener('input',render));
 $('filterBtn').onclick=()=>{const p=$('filterPanel'),open=p.classList.toggle('open');$('filterBtn').setAttribute('aria-expanded',String(open))};
-$('clear').onclick=()=>{filter='all';srcFilter='all';hideApplied=false;$('hideApplied').classList.remove('on');$('hideApplied').setAttribute('aria-pressed','false');$('q').value='';$('track').value='';$('scope').value='';render()};
+$('clear').onclick=()=>{filter='all';srcFilter='all';modeFilter='all';hideApplied=false;$('hideApplied').classList.remove('on');$('hideApplied').setAttribute('aria-pressed','false');$('q').value='';$('track').value='';$('scope').value='';render()};
 $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(choices,null,1)],{type:'application/json'}));a.download='my-job-choices.json';a.click()};
 $('hideApplied').onclick=()=>{hideApplied=!hideApplied;$('hideApplied').classList.toggle('on',hideApplied);$('hideApplied').setAttribute('aria-pressed',String(hideApplied));render()};
+let _toastTimer=null;
+function showToast(msg,prevChoices){
+ const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span><button id="toastUndo">تراجع</button>`;
+ t.className='show';
+ $('toastUndo').onclick=()=>{choices=prevChoices;save();t.className='';render()};
+ clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>t.className='',6000);}
 function copyText(t,btn){const done=()=>{if(btn){const o=btn.textContent;btn.textContent='اتنسخ ✓';setTimeout(()=>btn.textContent=o,2000)}};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t,done));
  else fallbackCopy(t,done);}
@@ -328,11 +447,11 @@ $('exportCsv').onclick=()=>{
  const rows=[['title','company','match','source','best_link','applied_status','location','salary','posted']];
  for(const j of lastList)rows.push([j.title,j.company,j.match,
   j._src==='both'?'Muse+Instinct':j._src,bestLink(j),
-  (choices[j.url]||{}).status||(applied(j)?'قدّمت':'لم أقدّم بعد'),j.location,j.salary,j.posted]);
+  choiceFor(j).status||(applied(j)?'قدّمت':'لم أقدّم بعد'),j.location,j.salary,j.posted]);
  const csv='\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
  a.download='jobs-export.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);};
-$('import').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{choices={...choices,...JSON.parse(t)};save();render()})};
+$('import').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{choices={...choices,...JSON.parse(t)};save();migrateChoices();render()})};
 
 
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -345,8 +464,13 @@ async function deriveKey(pw,d){
  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(d.salt),iterations:d.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},true,['decrypt']);
 }
+function maybePwaHint(){
+ const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ if(standalone||localStorage.getItem(KEY+'-pwa-dismissed'))return;
+ $('pwaHint').classList.add('show');
+ $('pwaDismiss').onclick=()=>{localStorage.setItem(KEY+'-pwa-dismissed','1');$('pwaHint').classList.remove('show')};}
 function showData(d){
- data=d; document.getElementById('gate').style.display='none';
+ data=d; document.getElementById('gate').style.display='none'; migrateChoices(); maybePwaHint();
  $('updated').textContent='تحديث '+d.updated; refreshNewToMe(false); render(); fetchInstinct();
 }
 async function tryUnlock(pw){
@@ -427,15 +551,15 @@ function mergeJobs(cl,ins){
  const out=cl.map((a,i)=>{
   if(!matchOf.has(i))return{...a,_src:'Muse'};
   const b=ins[matchOf.get(i)];
-  return{...a,_src:'both',match:Math.max(a.match||0,b.match||0),
+  return{...a,_src:'both',match:Math.max(a.match||0,b.match||0),_added:[a.added_date,b.added_date].filter(Boolean).sort().pop(),
    _instinctUrl:(b.url&&normUrl(b.url)!==normUrl(a.url))?b.url:null}});
- ins.forEach((b,k)=>{if(!usedI.has(k))out.push({...b,_src:'instinct'})});
+ ins.forEach((b,k)=>{if(!usedI.has(k))out.push({...b,_src:'instinct',_added:b.added_date||(typeof instinctUpdated!=='undefined'&&instinctUpdated?instinctUpdated.slice(0,10):undefined)})});
  return out;
 }
 // ---- end matching ----
 function currentJobs(){
  if(tab==='Muse')return (data.jobs||[]).map(j=>({...j,_src:'Muse'}));
- if(tab==='instinct')return (instinctJobs||[]).map(j=>({...j,_src:'instinct'}));
+ if(tab==='instinct')return (instinctJobs||[]).map(j=>({...j,_src:'instinct',_added:j.added_date||(instinctUpdated||'').slice(0,10)}));
  return mergeJobs(data.jobs||[],instinctJobs||[]);
 }
 async function fetchInstinct(){
@@ -450,7 +574,7 @@ async function fetchInstinct(){
    body:JSON.stringify({p_password:pw,p_board:BOARD})});
   if(!r.ok)throw new Error(r.status);
   const d=await r.json();
-  instinctJobs=d.jobs||[];instinctUpdated=d.updated_at;
+  instinctJobs=d.jobs||[];instinctUpdated=d.updated_at; migrateChoices();
   localStorage.setItem('instinct-cache-'+BOARD,JSON.stringify(d));
   refreshNewToMe(true);
   const cl=(data.jobs||[]).length,ins=instinctJobs.length,
