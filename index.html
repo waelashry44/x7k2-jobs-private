@@ -57,6 +57,9 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 .badge.src-instinct{background:#e6f4ea;color:#1e7d46;font-weight:700}
 .badge.src-both{background:#faf3e0;color:#8a6414;font-weight:700}
 
+.apply.alt{background:#fff;color:var(--indigo);border:2px solid var(--indigo);padding:9px 18px}
+.badge.verdict{background:#e6f4ea;color:#146c2e;font-weight:700}
+.verdict-line{background:#e6f4ea;border:1px solid #bfe3cc;border-radius:10px;padding:8px 12px;margin:10px 0;font-weight:600}
 </style>
 </head>
 <body>
@@ -109,6 +112,40 @@ const filters=[['all','الكل'],['new','🆕 جديد اليوم'],['applied',
 const $=id=>document.getElementById(id);
 function save(){localStorage.setItem(KEY,JSON.stringify(choices))}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+// ---- which apply link is better (merged Muse+Instinct cards) ----
+function linkRank(url,company){
+ const u=String(url||'').trim(), low=u.toLowerCase();
+ if(!u)return{rank:0,label:'مفيش رابط'};
+ if(low.startsWith('mailto:'))return{rank:6,label:'إيميل تقديم مباشر'};
+ let host='',path='';
+ try{const x=new URL(u);host=x.hostname.replace(/^www\./,'').toLowerCase();path=x.pathname.toLowerCase()}catch(e){return{rank:1,label:'رابط غير واضح'}}
+ const ats=['workable.com','teamtailor.com','greenhouse.io','lever.co','ashbyhq.com','smartrecruiters.com','breezy.hr','recruitee.com','personio.','bamboohr.com','jobvite.com','icims.com','taleo.net','successfactors.','careers-page.com','applytojob.com','zohorecruit.','freshteam.com'];
+ if(ats.some(d=>host.includes(d)))return{rank:7,label:'نظام توظيف الشركة الرسمي'};
+ const boards=['bayt.com','gulftalent.com','naukrigulf.com','foundit','tanqeeb.com','indeed.','wuzzuf.net','akhtaboot.com','sabbar.com','jadarat','glassdoor.','ziprecruiter.com','himalayas.app','wellfound.com','remoteok.com','weworkremotely.com','jobgether.com','arc.dev','turing.com','proxify.io','crossover.com','role.com','recruitarabia.com','alion.io','getonbrd.com','remotive.com','arbeitnow.com'];
+ const aggregators=['aimgulf.com','jobsphereai.com','gccrecruitments','khaleejrozgar','jobalerts','applyedge','jobrapido','jooble','careerjet','adzuna','simplyhired','talent.com','jobz.pk','careerjunction','learn4good','jobisland','postjobfree','jobleads','bebee.com','jobatus','mitula','trovit','neuvoo','jobomas'];
+ if(host.endsWith('linkedin.com')){
+   if(path.includes('/jobs/view'))return{rank:5,label:'إعلان LinkedIn مباشر'};
+   return{rank:3,label:'بوست LinkedIn'};}
+ if(aggregators.some(d=>host.includes(d)))return{rank:2,label:'موقع مجمّع/مرآة'};
+ if(/t\.me|telegram|whatsapp|facebook\.com\/groups|discord/.test(host+path))return{rank:1,label:'قناة/جروب عام'};
+ const coTokens=String(company||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(t=>t.length>=4);
+ if(coTokens.some(t=>host.replace(/[^a-z0-9]/g,'').includes(t)))return{rank:7,label:'موقع الشركة الرسمي'};
+ if(boards.some(d=>host.includes(d)))return{rank:4,label:'منصة وظائف معروفة'};
+ if(host==='lnkd.in'||host==='bit.ly'||host==='tinyurl.com')return{rank:3,label:'رابط مختصر (وجهته مش باينة)'};
+ if(/apply\.aspx|\/careers|\/vacanc|\/apply|\/jobs?\//.test(path))return{rank:7,label:'صفحة تقديم الشركة الرسمية'};
+ return{rank:4,label:'رابط مباشر للإعلان'};
+}
+function linkVerdict(j){
+ if(j._src!=='both'||!j._instinctUrl)return null;
+ const a=linkRank(j.url,j.company), b=linkRank(j._instinctUrl,j.company);
+ if(a.rank===b.rank)return{winner:'both',text:`الاتنين صح — ${a.label===b.label?a.label:a.label+' و'+b.label}، قدّم من أي واحد`};
+ const win=a.rank>b.rank?{who:'Muse',r:a,l:b}:{who:'Instinct',r:b,l:a};
+ const strong=win.r.rank===7||win.l.rank<=2;
+ const head=strong?'الأصح':'الأفضل للتقديم';
+ let text=`${head}: رابط ${win.who} — ${win.r.label}، بدل ${win.l.label}`;
+ if(win.l.rank===2)text+=' (المجمّع ممكن يقول «مقفول» غلط، المصدر أضمن)';
+ return{winner:win.who.toLowerCase(),text};
+}
 function applied(j){return !!(choices[j.url]&&choices[j.url].applied)}
 function needsFollow(j){const c=choices[j.url]||{};return c.applied&&(!c.status||c.status==='قدّمت')&&c.date&&(Date.now()-new Date(c.date))/864e5>=7}
 function appliedThisWeek(j){const c=choices[j.url]||{};return c.applied&&c.date&&(Date.now()-new Date(c.date))/864e5<7}
@@ -139,11 +176,11 @@ function render(){
   return `<article class="card ${c.applied?'applied':''}">
   <div class="top"><div class="ring" style="--p:${j.match}"><i>${j.match}%</i></div>
   <div><h2>${esc(j.title)}</h2><div class="co">${esc(j.company)}</div></div></div>
-  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}<span class="badge">${esc(j.track)}</span><span class="badge">${esc(j.scope)}</span><span class="badge">${esc(j.priority)}</span><span class="badge">${esc(j.listing_status||'مفتوح')}</span></div>
+  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">⚖️ ${esc(v.text)}</span>`:''})()}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}<span class="badge">${esc(j.track)}</span><span class="badge">${esc(j.scope)}</span><span class="badge">${esc(j.priority)}</span><span class="badge">${esc(j.listing_status||'مفتوح')}</span></div>
   <div class="meta">📍 ${esc(j.location)}<br>🧑‍💻 ${esc(j.experience)}<br>💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)}<br>المصدر: ${esc(j.source)}</div>
   <details><summary>ليه مناسبة والفجوات وطريقة التقديم</summary>
-  <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${j._instinctUrl?`<p><b>رابط Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح إعلان Instinct ↗</a></p>`:''}</details>
-  <div class="actions"><a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>
+  <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${(()=>{const v=linkVerdict(j);return v?`<div class="verdict-line">⚖️ ${esc(v.text)}</div><p><b>رابط Muse:</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">افتح ↗</a> • <b>رابط Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح ↗</a></p>`:''})()}</details>
+  <div class="actions">${(()=>{const v=linkVerdict(j);if(!v)return `<a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>`;const ca=v.winner==='instinct'?'apply alt':'apply',cb=v.winner==='Muse'?'apply alt':'apply';return `<a class="${ca}" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم — رابط Muse ↗</a><a class="${cb}" href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">قدّم — رابط Instinct ↗</a>`})()}
   <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
   <a class="chip" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(j.title+' — '+j.company+'\n'+j.url)}">مشاركة واتساب</a>
   <button class="chip" data-copy="${esc(j.title)} — ${esc(j.company)} ${esc(j.url)}">نسخ ملخص</button>
