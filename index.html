@@ -83,6 +83,9 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#e7ebf2,#f4f6fa,#e7ebf2);background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}
 @keyframes sh{to{background-position:-200% 0}}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.stat:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.del{background:#fff;border:1px solid #e3b7b7;color:#b3261e;border-radius:99px;padding:8px 12px;font-size:13.5px;cursor:pointer;margin-inline-start:auto}
+.del:active{background:#fdecec}
+.card.deleted{opacity:.55}
 #toast{position:fixed;bottom:16px;inset-inline:16px;max-width:520px;margin:auto;background:#232a35;color:#fff;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;z-index:60;font-size:14.5px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #toast.show{display:flex}#toast button{background:var(--gold);border:0;border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer;margin-inline-start:auto}
 #pwaHint{display:none;background:#eef1fb;border:1px solid #d5dbf5;border-radius:10px;padding:5px 10px;margin:6px 0 0;font-size:13px;align-items:center;gap:8px}
@@ -112,7 +115,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <p id="updated"></p>
 <details class="tools"><summary>⚙️ أدوات</summary><div class="panel"><div class="progress"><i id="prog"></i></div>
 <p id="extra" style="white-space:normal;font-size:13.5px;line-height:1.7"></p>
-<div class="chips"><button class="chip" id="copyToday">📋 نسخ قائمة التقديم اليوم</button><button class="chip" id="exportCsv">تصدير CSV</button><button class="chip" id="hideApplied" aria-pressed="false">إخفاء اللي قدّمت عليهم</button><button class="chip" id="export">تصدير اختياراتي</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label><button class="chip" id="lock">🔒 قفل</button></div></div></details>
+<div class="chips"><button class="chip" id="copyToday">📋 نسخ قائمة التقديم اليوم</button><button class="chip" id="exportCsv">تصدير CSV</button><button class="chip" id="hideApplied" aria-pressed="false">إخفاء اللي قدّمت عليهم</button><button class="chip" id="export">تصدير اختياراتي</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label><button class="chip" id="toggleDeleted" aria-pressed="false">🗑 المحذوفة (0)</button><button class="chip" id="restoreAll">استرجاع الكل</button><button class="chip" id="lock">🔒 قفل</button></div></div></details>
 </header>
 
 <div class="topbar">
@@ -149,12 +152,24 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 const KEY='dotnet-jobs-choices-v1';
 let data={jobs:[],logs:[],sources:[],excluded_examples:[]};
 let choices=JSON.parse(localStorage.getItem(KEY)||'{}');
-let filter='all',srcFilter='all',modeFilter='all',hideApplied=false,lastList=[],newToMe=new Set(),seenReady=false,page=1,lastStateKey='';const PAGE_SIZE=20;
+let filter='all',srcFilter='all',modeFilter='all',hideApplied=false,showDeleted=false,lastList=[],newToMe=new Set(),seenReady=false,page=1,lastStateKey='';const PAGE_SIZE=20;
 const modeFilters=[['all','كل الأنماط'],['remote','🏠 ريموت'],['onsite','🏢 حضوري'],['hybrid','🔀 هجين']];
 const filters=[['all','الكل'],['newtome','✨ جديد عليّا'],['new','🆕 جديد اليوم'],['applied','قدّمت'],['pending','لسه ما قدّمتش'],['top','قدّم أولاً'],['follow','⏰ يحتاج متابعة'],['salary','💰 فيه راتب معلن'],['official','🏛️ رابط رسمي']];
 const srcFilters=[['all','الكل'],['Muse','Muse بس'],['instinct','Instinct بس'],['both','مشترك']];
 const $=id=>document.getElementById(id);
 function save(){localStorage.setItem(KEY,JSON.stringify(choices));_choiceIdx=null}
+// ---- deleted jobs: persisted, survive re-uploads & merged duplicates ----
+const DEL_KEY=KEY+'-deleted-v1';
+let deletedJobs=[];try{deletedJobs=JSON.parse(localStorage.getItem(DEL_KEY)||'[]')}catch(e){deletedJobs=[]}
+function saveDeleted(){localStorage.setItem(DEL_KEY,JSON.stringify(deletedJobs))}
+function deleteKeysFor(j){const ks=new Set();
+ for(const u of[j.url,j._instinctUrl,j.post_url]){if(!u)continue;
+  ks.add('u:'+normUrl(u));const li=linkedinId(u);if(li)ks.add('li:'+li);}
+ ks.add('tc:'+normText(j.title)+'|'+normText(j.company));return[...ks]}
+function isDeleted(j){const ks=deleteKeysFor(j);
+ return deletedJobs.some(d=>(d.keys||[]).some(k=>ks.includes(k)))}
+function visibleJobs(list){return showDeleted?list:list.filter(j=>!isDeleted(j))}
+function deletedCount(){return allMergedRaw().filter(isDeleted).length}
 // ---- applied choices: survive URL form changes & merged duplicates ----
 let _choiceIdx=null;
 function choiceIndex(){
@@ -291,7 +306,8 @@ function deadlineBadge(j){
 // ---- new since last visit ----
 const SEEN_KEY=KEY+'-seen-v1';
 function seenKey(j){return normUrl(j.url)||(normText(j.title)+'|'+normText(j.company))}
-function allMerged(){return mergeJobs(data.jobs||[],instinctJobs||[])}
+function allMergedRaw(){return mergeJobs(data.jobs||[],instinctJobs||[])}
+function allMerged(){return visibleJobs(allMergedRaw())}
 function refreshNewToMe(final){
  const jobs=allMerged();
  let stored=null;try{stored=JSON.parse(localStorage.getItem(SEEN_KEY)||'null')}catch(e){}
@@ -357,6 +373,7 @@ function render(){
  $('extra').innerHTML=`قدّمت ${jobs.filter(applied).length} من ${jobs.length} • هذا الأسبوع: ${jobs.filter(appliedThisWeek).length} • مقابلات/عروض: ${jobs.filter(j=>['مقابلة','عرض'].includes(choiceFor(j).status)).length} `+
      (jobs.filter(needsFollow).length?`<button class="chip" id="followBtn">⏰ يحتاج متابعة (${jobs.filter(needsFollow).length})</button>`:'');
  const fb=$('followBtn');if(fb)fb.onclick=()=>{filter='follow';render()};
+ const td=$('toggleDeleted');if(td){td.textContent=(showDeleted?'إخفاء المحذوفة':'🗑 المحذوفة')+' ('+deletedCount()+')';td.setAttribute('aria-pressed',String(showDeleted));td.classList.toggle('on',showDeleted)}
  $('prog').style.width=(jobs.length?jobs.filter(applied).length/jobs.length*100:0)+'%';
  const q=$('q').value.trim().toLowerCase(),tr=$('track').value,sc=$('scope').value;
  let list=jobs.filter(j=>{
@@ -391,7 +408,7 @@ function render(){
  $('count').textContent=list.length?`صفحة ${page} من ${pages} • ${list.length} وظيفة`:`0 / ${jobs.length}`;
  $('list').innerHTML=list.length?shown.map(j=>{
   const c=choiceFor(j);
-  return `<article class="card ${c.applied?'applied':''}">
+  return `<article class="card ${c.applied?'applied':''} ${isDeleted(j)?'deleted':''}">
   <div class="top"><div class="ring" style="--p:${j.match}"><i>${j.match}%</i></div>
   <div><h2>${esc(j.title)}</h2><div class="co">${esc(j.company)}</div></div></div>
   <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">${esc(v.short)}</span>`:''})()}${isNewToMe(j)?'<span class="badge new">✨ جديد عليّا</span>':''}${deadlineBadge(j)}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}${c.applied&&j._src==='both'?'<span class="badge dup">✓ قدّمت عليها قبل كده</span>':''}${j.priority==='قدّم أولاً'?'<span class="badge new">⭐ قدّم أولاً</span>':''}${j.listing_status&&j.listing_status!=='مفتوح'?`<span class="badge">${esc(j.listing_status)}</span>`:''}</div>
@@ -402,6 +419,7 @@ function render(){
   <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${applyLinksHtml(j)}</details>
   <div class="actions">${(()=>{const p=primaryLink(j);return `<a class="apply" href="${esc(p.url)}" target="_blank" rel="noopener">${p.label}</a>`})()}
   <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
+  ${isDeleted(j)?`<button class="del" data-restore="${esc(j.url)}" aria-label="استرجاع ${esc(j.title)}">↩ استرجاع</button>`:`<button class="del" data-del="${esc(j.url)}" aria-label="حذف ${esc(j.title)}">🗑 حذف</button>`}
   </div>
   <details><summary>حالة وملاحظات ومشاركة</summary>
   <div class="actions"><select data-status="${esc(j.url)}" aria-label="حالة التقديم">${['لم أقدّم بعد','قدّمت','مقابلة','عرض','مرفوض'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select>
@@ -431,6 +449,14 @@ function render(){
   setChoice(j,{applied:e.checked,status:e.checked?(cur.status&&cur.status!=='لم أقدّم بعد'?cur.status:'قدّمت'):'لم أقدّم بعد',
    date:e.checked?(cur.date||new Date().toISOString().slice(0,10)):null});
   render();showToast(e.checked?'اتسجلت «قدّمت» ✓':'اتشالت علامة التقديم',prev)});
+ document.querySelectorAll('[data-del]').forEach(e=>e.onclick=()=>{
+  const j=jobByUrl(e.dataset.del),entry={keys:deleteKeysFor(j),title:j.title,company:j.company,at:Date.now()};
+  deletedJobs.push(entry);saveDeleted();render();
+  showToast('اتحذفت 🗑',()=>{deletedJobs=deletedJobs.filter(d=>d!==entry);saveDeleted();render()},8000)});
+ document.querySelectorAll('[data-restore]').forEach(e=>e.onclick=()=>{
+  const j=jobByUrl(e.dataset.restore),ks=deleteKeysFor(j);
+  deletedJobs=deletedJobs.filter(d=>!(d.keys||[]).some(k=>ks.includes(k)));
+  saveDeleted();render();showToast('رجعت ✓',null,3000)});
  document.querySelectorAll('[data-status]').forEach(e=>e.onchange=()=>{
   const j=jobByUrl(e.dataset.status),cur=choiceFor(j);
   setChoice(j,{status:e.value,applied:e.value!=='لم أقدّم بعد',
@@ -455,13 +481,16 @@ function render(){
 $('filterBtn').onclick=()=>{const p=$('filterPanel'),open=p.classList.toggle('open');$('filterBtn').setAttribute('aria-expanded',String(open))};
 $('clear').onclick=()=>{filter='all';srcFilter='all';modeFilter='all';hideApplied=false;$('hideApplied').classList.remove('on');$('hideApplied').setAttribute('aria-pressed','false');$('q').value='';$('track').value='';$('scope').value='';render()};
 $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(choices,null,1)],{type:'application/json'}));a.download='my-job-choices.json';a.click()};
+$('toggleDeleted').onclick=()=>{showDeleted=!showDeleted;render()};
+$('restoreAll').onclick=()=>{if(!deletedJobs.length)return;const prev=deletedJobs;deletedJobs=[];saveDeleted();showDeleted=false;render();showToast('رجع الكل ✓',()=>{deletedJobs=prev;saveDeleted();render()},8000)};
 $('hideApplied').onclick=()=>{hideApplied=!hideApplied;$('hideApplied').classList.toggle('on',hideApplied);$('hideApplied').setAttribute('aria-pressed',String(hideApplied));render()};
 let _toastTimer=null;
-function showToast(msg,prevChoices){
- const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span><button id="toastUndo">تراجع</button>`;
+function showToast(msg,undo,ms){
+ const t=$('toast');
+ t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button id="toastUndo">تراجع</button>':'');
  t.className='show';
- $('toastUndo').onclick=()=>{choices=prevChoices;save();t.className='';render()};
- clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>t.className='',6000);}
+ if(undo)$('toastUndo').onclick=()=>{if(typeof undo==='function')undo();else{choices=undo;save();render()}t.className=''};
+ clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>t.className='',ms||6000);}
 function copyText(t,btn){const done=()=>{if(btn){const o=btn.textContent;btn.textContent='اتنسخ ✓';setTimeout(()=>btn.textContent=o,2000)}};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t,done));
  else fallbackCopy(t,done);}
@@ -589,9 +618,9 @@ function mergeJobs(cl,ins){
 }
 // ---- end matching ----
 function currentJobs(){
- if(tab==='Muse')return (data.jobs||[]).map(j=>({...j,_src:'Muse'}));
- if(tab==='instinct')return (instinctJobs||[]).map(j=>({...j,_src:'instinct',_added:j.added_date||(instinctUpdated||'').slice(0,10)}));
- return mergeJobs(data.jobs||[],instinctJobs||[]);
+ if(tab==='Muse')return visibleJobs((data.jobs||[]).map(j=>({...j,_src:'Muse'})));
+ if(tab==='instinct')return visibleJobs((instinctJobs||[]).map(j=>({...j,_src:'instinct',_added:j.added_date||(instinctUpdated||'').slice(0,10)})));
+ return visibleJobs(mergeJobs(data.jobs||[],instinctJobs||[]));
 }
 async function fetchInstinct(){
  const pw=localStorage.getItem('jobs-pw-v1');
@@ -609,7 +638,7 @@ async function fetchInstinct(){
   localStorage.setItem('instinct-cache-'+BOARD,JSON.stringify(d));
   refreshNewToMe(true);
   const cl=(data.jobs||[]).length,ins=instinctJobs.length,
-   merged=mergeJobs(data.jobs||[],instinctJobs||[]),
+   merged=visibleJobs(mergeJobs(data.jobs||[],instinctJobs||[])),
    both=merged.filter(j=>j._src==='both').length;
   info.innerHTML=`<span id="compareLine">Muse ${cl} • Instinct ${ins} • مشترك ${both} • الكل ${merged.length}</span>`+
    (instinctUpdated?` • آخر رفع Instinct: ${new Date(instinctUpdated).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`:'');
