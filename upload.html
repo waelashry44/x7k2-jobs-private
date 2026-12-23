@@ -16,20 +16,20 @@ h1{margin:0 0 6px;font-size:23px}header p{color:var(--muted);line-height:1.8;mar
 label{display:block;font-weight:700;margin:14px 0 6px}
 input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px;background:#fff;font-family:inherit}
 textarea{direction:ltr;text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:13px}
-button.go{width:100%;padding:14px;border:0;border-radius:12px;background:var(--indigo);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:16px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;cursor:pointer;font-size:14px}
+button.go{width:100%;padding:16px;min-height:54px;border:0;border-radius:12px;background:var(--indigo);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:16px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:10px 16px;cursor:pointer;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
 #msg{margin-top:14px;font-weight:700;line-height:1.8}
 .ok{color:#1e7d46}.err{color:#b3261e}
 pre{direction:ltr;text-align:left;background:#f6f7f9;border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;font-size:12.5px}
 </style></head><body><div class="wrap">
 <header><h1>رفع وظائف Instinct ⬆️</h1>
-<p>الصفحة دي لرفع جدول وظائف Instinct. الرفع بيستبدل النسخة اللي قبلها لنفس الجدول، وبيظهر فورًا في تاب «Instinct» وتاب «الكل».</p></header>
+</header>
 <div class="box">
 <label>كلمة سر الرفع</label>
 <input type="password" id="pw" placeholder="كلمة سر الرفع" autocomplete="current-password">
 <label>الجدول</label>
 <select id="board"><option value="dotnet">رصد وظائف دوت نت (.NET)</option><option value="android">رصد وظائف أندرويد وفلاتر</option></select>
-<label>البيانات (JSON أو CSV) — الصقها هنا أو اختر ملف</label>
+<label>البيانات (JSON أو CSV)</label>
 <textarea id="data" rows="12" placeholder='[{"title":"...","company":"...","apply_url":"https://..."}]'></textarea>
 <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
 <label class="chip" style="margin:0">اختيار ملف .json / .csv<input type="file" id="file" accept=".json,.csv,.txt" hidden></label>
@@ -38,7 +38,7 @@ pre{direction:ltr;text-align:left;background:#f6f7f9;border:1px solid var(--line
 <button class="go" id="go">رفع البيانات</button>
 <div id="msg"></div>
 </div>
-<div class="box"><h2 style="margin-top:0">الصيغة المطلوبة</h2>
+<div class="box"><details><summary><b>الصيغة المطلوبة</b></summary>
 <p>مصفوفة JSON من الوظائف. الحقول الأساسية: <b>title</b> و<b>company</b> و<b>apply_url</b> (أو url). وباقي الحقول اختيارية:</p>
 <pre>[
   {
@@ -56,8 +56,7 @@ pre{direction:ltr;text-align:left;background:#f6f7f9;border:1px solid var(--line
     "priority": "قدّم أولاً"
   }
 ]</pre>
-<p>CSV بنفس أسماء الأعمدة في أول سطر مقبول برضه. الحد الأقصى 500 وظيفة في الرفعة الواحدة.</p>
-</div></div>
+<p>CSV بنفس الأسماء مقبول. الحد الأقصى 500 وظيفة.</p></details></div></div>
 <script>
 const SB='https://rvukrayjxnbfqdkpmovx.supabase.co',ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2dWtyYXlqeG5iZnFka3Btb3Z4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzA4ODcsImV4cCI6MjExMTM0Njg4N30.8xpSyh2Cuj6A_gRzmSrBequQL9CFir4Hm_5S7nkVkrg',DEFAULT_BOARD='dotnet';
 const $=id=>document.getElementById(id);
@@ -101,7 +100,7 @@ $('go').onclick=async()=>{
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(r.status===401||r.status===403?'كلمة سر الرفع غير صحيحة':'فشل الرفع ('+r.status+')');
   localStorage.setItem('instinct-upload-pw',$('pw').value);
-  msg.className='ok';msg.textContent=`تم الرفع بنجاح ✅ ${d.count} وظيفة في جدول ${$('board').value==='dotnet'?'دوت نت':'أندرويد وفلاتر'} — ظاهرة دلوقتي في تاب Instinct وتاب الكل.`;
+  msg.className='ok';msg.textContent=`تم ✅ ${d.count} وظيفة — ظاهرة دلوقتي في الموقع.`;
  }catch(e){msg.className='err';msg.textContent='❌ '+e.message}
 };
 </script></body></html>
