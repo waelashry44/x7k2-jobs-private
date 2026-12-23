@@ -13,16 +13,16 @@
 :root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#232a35;--muted:#667085;--line:#e3e7ee;--indigo:#5b6abf;--indigo-soft:#e9ecf6;--gold:#b98a2f;--gold-soft:#faf3e0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
 .wrap{max-width:880px;margin:0 auto;padding:16px 14px 48px}
-header{background:var(--indigo-soft);border:1px solid var(--line);border-radius:18px;padding:20px}
-h1{margin:0 0 6px;font-size:24px}header p{margin:0;color:var(--muted);line-height:1.7}
+header{background:var(--indigo-soft);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+h1{margin:0 0 2px;font-size:22px}header p{margin:0;color:var(--muted);line-height:1.7}
 .progress{height:8px;background:#fff;border-radius:99px;margin-top:14px;overflow:hidden}.progress i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;text-align:center}
-.stat b{display:block;font-size:22px}.stat span{color:var(--muted);font-size:13px}.stat.on{border-color:var(--indigo);box-shadow:0 0 0 2px var(--indigo-soft)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin:12px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px;cursor:pointer;text-align:center;min-height:56px}
+.stat b{display:block;font-size:19px}.stat span{color:var(--muted);font-size:12px}.stat.on{border-color:var(--indigo);box-shadow:0 0 0 2px var(--indigo-soft)}
 .bar{position:static;background:var(--bg);padding:10px 0;z-index:5}
 input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 13px;cursor:pointer;font-size:14px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:9px 14px;cursor:pointer;font-size:14.5px;min-height:42px;display:inline-flex;align-items:center}
 .chip.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
 select{padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .count{color:var(--muted);margin:8px 2px;font-size:14px}
@@ -35,11 +35,13 @@ h2{margin:0 0 4px;font-size:18px;line-height:1.5}.co{color:var(--muted)}
 .badges{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .badge{background:var(--indigo-soft);border-radius:99px;padding:3px 10px;font-size:12.5px}
 .badge.new{background:var(--gold-soft);color:var(--gold);font-weight:700}
-.meta{color:var(--muted);line-height:1.9;font-size:14.5px}
+.meta{color:var(--muted);line-height:1.7;font-size:14.5px}
+.tools{margin-top:8px}.tools summary{cursor:pointer;color:var(--muted);font-size:14px;padding:6px 0}
+select{min-height:42px;font-size:15px}
 details{margin-top:8px;line-height:1.8}summary{cursor:pointer;color:var(--indigo)}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
-.apply{background:var(--indigo);color:#fff;text-decoration:none;padding:11px 20px;border-radius:12px;font-weight:700}
-label.chk{display:flex;gap:8px;align-items:center;font-size:16px;cursor:pointer}
+.apply{background:var(--indigo);color:#fff;text-decoration:none;padding:13px 20px;border-radius:12px;font-weight:800;font-size:16.5px;min-height:50px;display:inline-flex;align-items:center;justify-content:center;flex:1 1 150px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:16px;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:50px;background:#fff}
 label.chk input{width:22px;height:22px;accent-color:var(--indigo)}
 .notes{width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;font-family:inherit}
 section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:18px;line-height:1.9}
@@ -83,11 +85,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <div class="wrap">
 <header>
 <h1>رصد وظائف دوت نت 💻</h1>
-<p>وظائف Senior .NET / Angular في الرياض والسعودية. بيتحدث تلقائيًا، واختياراتك بتتحفظ على جهازك.</p>
 <p id="updated"></p>
 <div class="progress"><i id="prog"></i></div>
 <p id="extra"></p>
-<div class="chips"><button class="chip" id="copyToday">📋 نسخ قائمة التقديم اليوم</button><button class="chip" id="exportCsv">تصدير CSV</button><button class="chip" id="hideApplied" aria-pressed="false">إخفاء اللي قدّمت عليهم</button><button class="chip" id="export">تصدير اختياراتي</button><button class="chip" id="lock">🔒 قفل</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label></div>
+<div class="chips"><button class="chip" id="copyToday">📋 نسخ قائمة التقديم اليوم</button><button class="chip" id="exportCsv">تصدير CSV</button><button class="chip" id="hideApplied" aria-pressed="false">إخفاء اللي قدّمت عليهم</button></div><details class="tools"><summary>أدوات</summary><div class="chips"><button class="chip" id="export">تصدير اختياراتي</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label><button class="chip" id="lock">🔒 قفل</button></div></details>
 </header>
 
 <div class="tabs" id="tabs" role="tablist" aria-label="مصدر الوظائف">
@@ -111,8 +112,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <div class="count" id="count"></div>
 </div>
 <main id="list"><div class="empty">جاري تحميل الوظائف…</div></main>
-<section class="box"><h2>سجل التحديثات</h2><div id="logs"></div></section>
-<section class="box"><h2>المصادر وقاعدة الفلترة</h2><div id="sources"></div></section>
+<section class="box"><details><summary><b>سجل التحديثات</b></summary><div id="logs"></div></details></section>
+<section class="box"><details><summary><b>المصادر</b></summary><div id="sources"></div></details></section>
 </div>
 <script>
 const KEY='dotnet-jobs-choices-v1';
@@ -150,13 +151,13 @@ function linkRank(url,company){
 function linkVerdict(j){
  if(j._src!=='both'||!j._instinctUrl)return null;
  const a=linkRank(j.url,j.company), b=linkRank(j._instinctUrl,j.company);
- if(a.rank===b.rank)return{winner:'both',text:`الاتنين صح — ${a.label===b.label?a.label:a.label+' و'+b.label}، قدّم من أي واحد`};
+ if(a.rank===b.rank)return{winner:'both',short:'⚖️ الاتنين صح',text:`الاتنين صح — ${a.label===b.label?a.label:a.label+' و'+b.label}، قدّم من أي واحد`};
  const win=a.rank>b.rank?{who:'Muse',r:a,l:b}:{who:'Instinct',r:b,l:a};
  const strong=win.r.rank===7||win.l.rank<=2;
  const head=strong?'الأصح':'الأفضل للتقديم';
  let text=`${head}: رابط ${win.who} — ${win.r.label}، بدل ${win.l.label}`;
  if(win.l.rank===2)text+=' (المجمّع ممكن يقول «مقفول» غلط، المصدر أضمن)';
- return{winner:win.who.toLowerCase(),text};
+ return{winner:win.who.toLowerCase(),short:`⚖️ ${head}: ${win.who}`,text};
 }
 
 function bestLink(j){
@@ -257,22 +258,25 @@ function render(){
  const dl=j=>{const d=parseDeadline(j);return d?d.getTime():Infinity};
  list.sort((a,b)=>$('sort').value==='new'?(b.added_date||'').localeCompare(a.added_date||'')||b.match-a.match:$('sort').value==='closing'?dl(a)-dl(b)||b.match-a.match:b.match-a.match);
  lastList=list;
- $('count').textContent=`ظاهر ${list.length} من ${jobs.length} وظيفة`;
+ $('count').textContent=`${list.length} / ${jobs.length}`;
  $('list').innerHTML=list.length?list.map(j=>{
   const c=choices[j.url]||{};
   return `<article class="card ${c.applied?'applied':''}">
   <div class="top"><div class="ring" style="--p:${j.match}"><i>${j.match}%</i></div>
   <div><h2>${esc(j.title)}</h2><div class="co">${esc(j.company)}</div></div></div>
-  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">⚖️ ${esc(v.text)}</span>`:''})()}${isNewToMe(j)?'<span class="badge new">✨ جديد عليّا</span>':''}${deadlineBadge(j)}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}<span class="badge">${esc(j.track)}</span><span class="badge">${esc(j.scope)}</span><span class="badge">${esc(j.priority)}</span><span class="badge">${esc(j.listing_status||'مفتوح')}</span></div>
-  <div class="meta">📍 ${esc(j.location)}<br>🧑‍💻 ${esc(j.experience)}<br>💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)}<br>المصدر: ${esc(j.source)}</div>
-  <details><summary>ليه مناسبة والفجوات وطريقة التقديم</summary>
+  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">${esc(v.short)}</span>`:''})()}${isNewToMe(j)?'<span class="badge new">✨ جديد عليّا</span>':''}${deadlineBadge(j)}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}${j.priority==='قدّم أولاً'?'<span class="badge new">⭐ قدّم أولاً</span>':''}${j.listing_status&&j.listing_status!=='مفتوح'?`<span class="badge">${esc(j.listing_status)}</span>`:''}</div>
+  <div class="meta">📍 ${esc(j.location)}${hasSalary(j)?' • 💰 '+esc(j.salary):''}</div>
+  <details><summary>التفاصيل</summary>
+  <p class="meta">🧑‍💻 ${esc(j.experience)} • 💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)} • المصدر: ${esc(j.source)}</p>
   <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${(()=>{const v=linkVerdict(j);return v?`<div class="verdict-line">⚖️ ${esc(v.text)}</div><p><b>رابط Muse:</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">افتح ↗</a> • <b>رابط Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح ↗</a></p>`:''})()}</details>
   <div class="actions">${(()=>{const v=linkVerdict(j);if(!v)return `<a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>`;const ca=v.winner==='instinct'?'apply alt':'apply',cb=v.winner==='Muse'?'apply alt':'apply';return `<a class="${ca}" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم — رابط Muse ↗</a><a class="${cb}" href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">قدّم — رابط Instinct ↗</a>`})()}
   <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
-  <a class="chip" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(j.title+' — '+j.company+'\n'+j.url)}">مشاركة واتساب</a>
-  <button class="chip" data-copy="${esc(j.title)} — ${esc(j.company)} ${esc(j.url)}">نسخ ملخص</button>
-  <select data-status="${esc(j.url)}">${['لم أقدّم بعد','قدّمت','مقابلة','عرض','مرفوض'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
-  <textarea class="notes" data-notes="${esc(j.url)}" rows="2" placeholder="ملاحظاتك (بتتحفظ على جهازك)">${esc(c.notes||'')}</textarea>
+  </div>
+  <details><summary>حالة وملاحظات ومشاركة</summary>
+  <div class="actions"><select data-status="${esc(j.url)}" aria-label="حالة التقديم">${['لم أقدّم بعد','قدّمت','مقابلة','عرض','مرفوض'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select>
+  <a class="chip" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(j.title+' — '+j.company+'\n'+bestLink(j))}">واتساب</a>
+  <button class="chip" data-copy="${esc(j.title)} — ${esc(j.company)} ${esc(bestLink(j))}">نسخ</button></div>
+  <textarea class="notes" data-notes="${esc(j.url)}" rows="2" placeholder="ملاحظاتك">${esc(c.notes||'')}</textarea></details>
   </article>`}).join(''):(tab==='instinct'&&!(instinctJobs||[]).length?'<div class="empty">Instinct لسه مرفعش حاجه.<br><a href="upload.html">صفحة الرفع</a></div>':'<div class="empty">مفيش وظائف مطابقة للفلتر ده.</div>');
  document.querySelectorAll('input[type=checkbox][data-url]').forEach(e=>e.onchange=()=>{
   const u=e.dataset.url;choices[u]={...(choices[u]||{}),applied:e.checked,status:e.checked?'قدّمت':'لم أقدّم بعد',date:e.checked?new Date().toISOString().slice(0,10):null};save();render()});
@@ -323,7 +327,7 @@ async function deriveKey(pw,d){
 }
 function showData(d){
  data=d; document.getElementById('gate').style.display='none';
- $('updated').textContent='آخر تحديث: '+d.updated; refreshNewToMe(false); render(); fetchInstinct();
+ $('updated').textContent='تحديث '+d.updated; refreshNewToMe(false); render(); fetchInstinct();
 }
 async function tryUnlock(pw){
  try{
@@ -432,8 +436,8 @@ async function fetchInstinct(){
   const cl=(data.jobs||[]).length,ins=instinctJobs.length,
    merged=mergeJobs(data.jobs||[],instinctJobs||[]),
    both=merged.filter(j=>j._src==='both').length;
-  info.innerHTML=`<span id="compareLine">📊 Muse: ${cl} وظيفة • Instinct: ${ins} • مشترك بين الاتنين: ${both} • الإجمالي بعد الدمج: ${merged.length}</span><br>`+
-   (instinctJobs.length?`Instinct رفع ${instinctJobs.length} وظيفة — آخر رفع: ${instinctUpdated?new Date(instinctUpdated).toLocaleString('ar-EG'):''}`:'');
+  info.innerHTML=`<span id="compareLine">Muse ${cl} • Instinct ${ins} • مشترك ${both} • الكل ${merged.length}</span>`+
+   (instinctUpdated?` • آخر رفع Instinct: ${new Date(instinctUpdated).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`:'');
  }catch(e){refreshNewToMe(true);info.textContent=instinctJobs?'تعذر تحديث بيانات Instinct دلوقتي — ظاهر آخر نسخة محفوظة (offline cache).':'بيانات Instinct لسه مش متاحة.'}
  render();
 }
