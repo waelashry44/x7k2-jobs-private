@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>رفع وظائف Instinct</title>
+<style>
+:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#232a35;--muted:#667085;--line:#e3e7ee;--indigo:#5b6abf;--indigo-soft:#e9ecf6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 48px}
+header{background:var(--indigo-soft);border:1px solid var(--line);border-radius:18px;padding:20px}
+h1{margin:0 0 6px;font-size:23px}header p{color:var(--muted);line-height:1.8;margin:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px;line-height:1.9}
+label{display:block;font-weight:700;margin:14px 0 6px}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px;background:#fff;font-family:inherit}
+textarea{direction:ltr;text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+button.go{width:100%;padding:14px;border:0;border-radius:12px;background:var(--indigo);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:16px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;cursor:pointer;font-size:14px}
+#msg{margin-top:14px;font-weight:700;line-height:1.8}
+.ok{color:#1e7d46}.err{color:#b3261e}
+pre{direction:ltr;text-align:left;background:#f6f7f9;border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;font-size:12.5px}
+</style></head><body><div class="wrap">
+<header><h1>رفع وظائف Instinct ⬆️</h1>
+<p>الصفحة دي لرفع جدول وظائف Instinct. الرفع بيستبدل النسخة اللي قبلها لنفس الجدول، وبيظهر فورًا في تاب «Instinct» وتاب «الكل».</p></header>
+<div class="box">
+<label>كلمة سر الرفع</label>
+<input type="password" id="pw" placeholder="كلمة سر الرفع" autocomplete="current-password">
+<label>الجدول</label>
+<select id="board"><option value="dotnet">رصد وظائف دوت نت (.NET)</option><option value="android">رصد وظائف أندرويد وفلاتر</option></select>
+<label>البيانات (JSON أو CSV) — الصقها هنا أو اختر ملف</label>
+<textarea id="data" rows="12" placeholder='[{"title":"...","company":"...","apply_url":"https://..."}]'></textarea>
+<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+<label class="chip" style="margin:0">اختيار ملف .json / .csv<input type="file" id="file" accept=".json,.csv,.txt" hidden></label>
+<button class="chip" id="tpl">تنزيل قالب JSON</button>
+</div>
+<button class="go" id="go">رفع البيانات</button>
+<div id="msg"></div>
+</div>
+<div class="box"><h2 style="margin-top:0">الصيغة المطلوبة</h2>
+<p>مصفوفة JSON من الوظائف. الحقول الأساسية: <b>title</b> و<b>company</b> و<b>apply_url</b> (أو url). وباقي الحقول اختيارية:</p>
+<pre>[
+  {
+    "title": "Senior .NET Developer",
+    "company": "Example Co",
+    "match": 85,
+    "location": "Riyadh",
+    "experience": "5+ years",
+    "salary": "غير معلن",
+    "posted": "2026-12-23",
+    "source": "LinkedIn",
+    "apply_url": "https://example.com/apply/123",
+    "why": "ليه مناسبة",
+    "gaps": "الفجوات",
+    "priority": "قدّم أولاً"
+  }
+]</pre>
+<p>CSV بنفس أسماء الأعمدة في أول سطر مقبول برضه. الحد الأقصى 500 وظيفة في الرفعة الواحدة.</p>
+</div></div>
+<script>
+const SB='https://rvukrayjxnbfqdkpmovx.supabase.co',ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2dWtyYXlqeG5iZnFka3Btb3Z4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzA4',DEFAULT_BOARD='dotnet';
+const $=id=>document.getElementById(id);
+$('board').value=DEFAULT_BOARD;
+$('pw').value=localStorage.getItem('instinct-upload-pw')||'';
+$('file').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>$('data').value=t)};
+$('tpl').onclick=()=>{const t=[{title:'Senior .NET Developer',company:'Example Co',match:85,location:'Riyadh',experience:'5+ years',salary:'غير معلن',posted:'2026-12-23',source:'LinkedIn',apply_url:'https://example.com/apply/123',why:'ليه مناسبة',gaps:'الفجوات',priority:'قدّم أولاً'}];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(t,null,2)],{type:'application/json'}));a.download='instinct-jobs-template.json';a.click()};
+function parseCSV(t){const rows=[];let row=[],cur='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'&&t[i+1]==='"'){cur+='"';i++}else if(c==='"')q=false;else cur+=c}
+  else if(c==='"')q=true;else if(c===','){row.push(cur);cur=''}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cur);cur='';if(row.some(x=>x.trim()))rows.push(row);row=[]}
+  else cur+=c}
+ if(cur||row.length){row.push(cur);if(row.some(x=>x.trim()))rows.push(row)}
+ const head=rows[0].map(h=>h.trim());
+ return rows.slice(1).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||'').trim()]))) }
+function normalize(j){const g=(...ks)=>{for(const k of ks)if(j[k]!=null&&j[k]!=='')return j[k];return ''};
+ return {title:String(g('title','job_title','position')),company:String(g('company','employer')),
+  match:Math.max(0,Math.min(100,parseInt(g('match','score'))||0)),
+  location:String(g('location')),experience:String(g('experience','exp')),
+  salary:String(g('salary')),posted:String(g('posted','date','posted_date')),
+  source:String(g('source')||'Instinct'),url:String(g('apply_url','url','link','apply_link')),
+  why:String(g('why','fit','reason')),gaps:String(g('gaps','notes','warning')),
+  apply:String(g('apply_method','how_to_apply')),priority:String(g('priority')),
+  track:String(g('track')),scope:String(g('scope')),
+  listing_status:String(g('listing_status','status')||'مفتوح'),
+  is_new:!!g('is_new'),added_date:String(g('added_date')||new Date().toISOString().slice(0,10))}}
+$('go').onclick=async()=>{
+ const msg=$('msg');msg.className='';msg.textContent='جاري الرفع…';
+ try{
+  const raw=$('data').value.trim();if(!raw)throw new Error('الصق البيانات أو اختر ملف الأول');
+  let arr;try{arr=JSON.parse(raw)}catch(e){arr=parseCSV(raw)}
+  if(!Array.isArray(arr))arr=arr.jobs||arr.data;
+  if(!Array.isArray(arr)||!arr.length)throw new Error('الصيغة غير صحيحة: لازم مصفوفة وظائف');
+  const jobs=arr.map(normalize).filter(j=>j.title&&j.company);
+  if(!jobs.length)throw new Error('مفيش وظائف صالحة — اتأكد من حقول title وcompany');
+  const r=await fetch(SB+'/rest/v1/rpc/instinct_upload',{method:'POST',
+   headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},
+   body:JSON.stringify({p_password:$('pw').value,p_board:$('board').value,p_data:jobs})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'كلمة سر الرفع غير صحيحة':'فشل الرفع ('+r.status+')');
+  localStorage.setItem('instinct-upload-pw',$('pw').value);
+  msg.className='ok';msg.textContent=`تم الرفع بنجاح ✅ ${d.count} وظيفة في جدول ${$('board').value==='dotnet'?'دوت نت':'أندرويد وفلاتر'} — ظاهرة دلوقتي في تاب Instinct وتاب الكل.`;
+ }catch(e){msg.className='err';msg.textContent='❌ '+e.message}
+};
+</script></body></html>
