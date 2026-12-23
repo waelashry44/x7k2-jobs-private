@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>رصد وظائف دوت نت</title>
+<style>
+:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--ink:#232a35;--muted:#667085;--line:#e3e7ee;--indigo:#5b6abf;--indigo-soft:#e9ecf6;--gold:#b98a2f;--gold-soft:#faf3e0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:16px 14px 48px}
+header{background:var(--indigo-soft);border:1px solid var(--line);border-radius:18px;padding:20px}
+h1{margin:0 0 6px;font-size:24px}header p{margin:0;color:var(--muted);line-height:1.7}
+.progress{height:8px;background:#fff;border-radius:99px;margin-top:14px;overflow:hidden}.progress i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;text-align:center}
+.stat b{display:block;font-size:22px}.stat span{color:var(--muted);font-size:13px}.stat.on{border-color:var(--indigo);box-shadow:0 0 0 2px var(--indigo-soft)}
+.bar{position:static;background:var(--bg);padding:10px 0;z-index:5}
+input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 13px;cursor:pointer;font-size:14px}
+.chip.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+select{padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.count{color:var(--muted);margin:8px 2px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.card.applied{border-color:#c9d2f2;background:#fbfcff}
+.top{display:flex;gap:12px;align-items:flex-start}
+.ring{flex:0 0 56px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:conic-gradient(var(--gold) calc(var(--p)*1%),#eceff5 0)}
+.ring i{background:#fff;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px}
+h2{margin:0 0 4px;font-size:18px;line-height:1.5}.co{color:var(--muted)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.badge{background:var(--indigo-soft);border-radius:99px;padding:3px 10px;font-size:12.5px}
+.badge.new{background:var(--gold-soft);color:var(--gold);font-weight:700}
+.meta{color:var(--muted);line-height:1.9;font-size:14.5px}
+details{margin-top:8px;line-height:1.8}summary{cursor:pointer;color:var(--indigo)}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.apply{background:var(--indigo);color:#fff;text-decoration:none;padding:11px 20px;border-radius:12px;font-weight:700}
+label.chk{display:flex;gap:8px;align-items:center;font-size:16px;cursor:pointer}
+label.chk input{width:22px;height:22px;accent-color:var(--indigo)}
+.notes{width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;font-family:inherit}
+section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:18px;line-height:1.9}
+.empty{text-align:center;color:var(--muted);padding:40px}
+
+#gate{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:50;padding:16px}
+#gate .box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;max-width:380px;width:100%;text-align:center}
+#gate input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin:14px 0;text-align:center}
+#gate button{width:100%;padding:12px;border:0;border-radius:12px;background:var(--indigo);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+#gateErr{color:#b3261e;min-height:22px}
+</style>
+</head>
+<body>
+<div id="gate"><div class="box">
+<h1 style="font-size:22px">🔒 صفحة خاصة</h1>
+<p style="color:var(--muted)">أدخل كلمة السر لعرض الوظائف</p>
+<input type="password" id="pw" placeholder="كلمة السر" autocomplete="current-password">
+<div id="gateErr"></div>
+<button id="unlock">فتح</button>
+</div></div>
+
+<div class="wrap">
+<header>
+<h1>رصد وظائف دوت نت 💻</h1>
+<p>وظائف Senior .NET / Angular في الرياض والسعودية. بيتحدث تلقائيًا، واختياراتك بتتحفظ على جهازك.</p>
+<p id="updated"></p>
+<div class="progress"><i id="prog"></i></div>
+<p id="extra"></p>
+<div class="chips"><button class="chip" id="export">تصدير اختياراتي</button><button class="chip" id="lock">🔒 قفل</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label></div>
+</header>
+<div class="stats" id="stats"></div>
+<div class="bar">
+<input type="search" id="q" placeholder="ابحث باسم الشركة أو المسمى أو المهارة…">
+<div class="chips" id="chips"></div>
+<div class="chips">
+<select id="track" style="display:none"><option value="">كل المسارات</option><option>Android</option><option>Flutter</option><option>Mobile</option></select>
+<select id="scope" style="display:none"><option value="">كل النطاقات</option><option>عالمي</option><option>السعودية</option><option>مصر</option></select>
+<select id="sort"><option value="match">الأعلى مطابقة</option><option value="new">الأحدث إضافة</option></select>
+<button class="chip" id="clear">مسح الفلاتر</button>
+</div>
+<div class="count" id="count"></div>
+</div>
+<main id="list"><div class="empty">جاري تحميل الوظائف…</div></main>
+<section class="box"><h2>سجل التحديثات</h2><div id="logs"></div></section>
+<section class="box"><h2>المصادر وقاعدة الفلترة</h2><div id="sources"></div></section>
+</div>
+<script>
+const KEY='dotnet-jobs-choices-v1';
+let data={jobs:[],logs:[],sources:[],excluded_examples:[]};
+let choices=JSON.parse(localStorage.getItem(KEY)||'{}');
+let filter='all';
+const filters=[['all','الكل'],['new','🆕 جديد اليوم'],['applied','قدّمت'],['pending','لسه ما قدّمتش'],['top','قدّم أولاً'],['follow','⏰ يحتاج متابعة']];
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(choices))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function applied(j){return !!(choices[j.url]&&choices[j.url].applied)}
+function needsFollow(j){const c=choices[j.url]||{};return c.applied&&(!c.status||c.status==='قدّمت')&&c.date&&(Date.now()-new Date(c.date))/864e5>=7}
+function appliedThisWeek(j){const c=choices[j.url]||{};return c.applied&&c.date&&(Date.now()-new Date(c.date))/864e5<7}
+function render(){
+ const jobs=data.jobs;
+ const stats=[['all',jobs.length,'إجمالي الوظائف'],['new',jobs.filter(j=>j.is_new).length,'جديد اليوم'],['applied',jobs.filter(applied).length,'قدّمت'],['pending',jobs.filter(j=>!applied(j)).length,'لسه'],['top',jobs.filter(j=>j.priority==='قدّم أولاً').length,'قدّم أولاً'],['follow',jobs.filter(needsFollow).length,'⏰ يحتاج متابعة']];
+ $('stats').innerHTML=stats.map(s=>`<div class="stat ${filter===s[0]?'on':''}" data-f="${s[0]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
+ $('chips').innerHTML=filters.map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}">${f[1]}</button>`).join('');
+ document.querySelectorAll('[data-f]').forEach(e=>e.onclick=()=>{filter=e.dataset.f;render()});
+ $('extra').textContent=`قدّمت هذا الأسبوع: ${jobs.filter(appliedThisWeek).length} • مقابلات/عروض: ${jobs.filter(j=>['مقابلة','عرض'].includes((choices[j.url]||{}).status)).length}`;
+ $('prog').style.width=(jobs.length?jobs.filter(applied).length/jobs.length*100:0)+'%';
+ const q=$('q').value.trim().toLowerCase(),tr=$('track').value,sc=$('scope').value;
+ let list=jobs.filter(j=>{
+  if(filter==='new'&&!j.is_new)return false;
+  if(filter==='applied'&&!applied(j))return false;
+  if(filter==='pending'&&applied(j))return false;
+  if(filter==='top'&&j.priority!=='قدّم أولاً')return false;
+  if(filter==='follow'&&!needsFollow(j))return false;
+  if(tr&&j.track!==tr)return false;
+  if(sc&&j.scope!==sc)return false;
+  if(q&&!(j.title+' '+j.company+' '+j.why+' '+j.location).toLowerCase().includes(q))return false;
+  return true});
+ list.sort((a,b)=>$('sort').value==='new'?(b.added_date||'').localeCompare(a.added_date||'')||b.match-a.match:b.match-a.match);
+ $('count').textContent=`ظاهر ${list.length} من ${jobs.length} وظيفة`;
+ $('list').innerHTML=list.length?list.map(j=>{
+  const c=choices[j.url]||{};
+  return `<article class="card ${c.applied?'applied':''}">
+  <div class="top"><div class="ring" style="--p:${j.match}"><i>${j.match}%</i></div>
+  <div><h2>${esc(j.title)}</h2><div class="co">${esc(j.company)}</div></div></div>
+  <div class="badges">${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}<span class="badge">${esc(j.track)}</span><span class="badge">${esc(j.scope)}</span><span class="badge">${esc(j.priority)}</span><span class="badge">${esc(j.listing_status||'مفتوح')}</span></div>
+  <div class="meta">📍 ${esc(j.location)}<br>🧑‍💻 ${esc(j.experience)}<br>💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)}<br>المصدر: ${esc(j.source)}</div>
+  <details><summary>ليه مناسبة والفجوات وطريقة التقديم</summary>
+  <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p></details>
+  <div class="actions"><a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>
+  <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
+  <a class="chip" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(j.title+' — '+j.company+'\n'+j.url)}">مشاركة واتساب</a>
+  <button class="chip" data-copy="${esc(j.title)} — ${esc(j.company)} ${esc(j.url)}">نسخ ملخص</button>
+  <select data-status="${esc(j.url)}">${['لم أقدّم بعد','قدّمت','مقابلة','عرض','مرفوض'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+  <textarea class="notes" data-notes="${esc(j.url)}" rows="2" placeholder="ملاحظاتك (بتتحفظ على جهازك)">${esc(c.notes||'')}</textarea>
+  </article>`}).join(''):'<div class="empty">مفيش وظائف مطابقة للفلتر ده.</div>';
+ document.querySelectorAll('input[type=checkbox][data-url]').forEach(e=>e.onchange=()=>{
+  const u=e.dataset.url;choices[u]={...(choices[u]||{}),applied:e.checked,status:e.checked?'قدّمت':'لم أقدّم بعد',date:e.checked?new Date().toISOString().slice(0,10):null};save();render()});
+ document.querySelectorAll('[data-status]').forEach(e=>e.onchange=()=>{
+  const u=e.dataset.status;choices[u]={...(choices[u]||{}),status:e.value,applied:e.value!=='لم أقدّم بعد'};save();render()});
+ document.querySelectorAll('[data-copy]').forEach(e=>e.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(e.dataset.copy);e.textContent='اتنسخ ✓'});
+ document.querySelectorAll('[data-notes]').forEach(e=>e.oninput=()=>{
+  const u=e.dataset.notes;choices[u]={...(choices[u]||{}),notes:e.value};save()});
+ $('logs').innerHTML=(data.logs||[]).map(l=>`<div>🗓️ ${esc(l.date)} — جديد: ${l.new_jobs}، مغلق: ${l.closed_jobs}. ${esc(l.notes||'')}</div>`).join('');
+ $('sources').innerHTML=`<p>المصادر: ${esc((data.sources||[]).join('، '))}</p><p>مستبعد عمدًا: ${esc((data.excluded_examples||[]).join('؛ '))}</p><p>نسبة المطابقة تقديرية.</p>`;
+}
+['q','track','scope','sort'].forEach(id=>$(id).addEventListener('input',render));
+$('clear').onclick=()=>{filter='all';$('q').value='';$('track').value='';$('scope').value='';render()};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(choices,null,1)],{type:'application/json'}));a.download='my-job-choices.json';a.click()};
+$('import').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{choices={...choices,...JSON.parse(t)};save();render()})};
+
+
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function fetchEnc(){const r=await fetch('data.enc.json?v='+Date.now());return r.json()}
+async function decryptWith(key,d){
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(d.iv)},key,b64d(d.ct));
+ return JSON.parse(new TextDecoder().decode(plain));
+}
+async function deriveKey(pw,d){
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(d.salt),iterations:d.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},true,['decrypt']);
+}
+function showData(d){
+ data=d; document.getElementById('gate').style.display='none';
+ $('updated').textContent='آخر تحديث: '+d.updated; render();
+}
+async function tryUnlock(pw){
+ try{
+  const d=await fetchEnc(); const key=await deriveKey(pw,d);
+  const obj=await decryptWith(key,d);
+  const jwk=await crypto.subtle.exportKey('jwk',key);
+  localStorage.setItem('jobs-key-v1',JSON.stringify(jwk));
+  showData(obj);
+ }catch(e){ $('gateErr').textContent='كلمة السر غير صحيحة'; }
+}
+async function autoUnlock(){
+ const saved=localStorage.getItem('jobs-key-v1');
+ if(!saved) return;
+ try{
+  const key=await crypto.subtle.importKey('jwk',JSON.parse(saved),{name:'AES-GCM',length:256},true,['decrypt']);
+  showData(await decryptWith(key,await fetchEnc()));
+ }catch(e){ localStorage.removeItem('jobs-key-v1'); }
+}
+$('unlock').onclick=()=>tryUnlock($('pw').value);
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock($('pw').value)});
+autoUnlock();
+document.getElementById('lock').onclick=()=>{localStorage.removeItem('jobs-key-v1');location.reload()};
+
+</script>
+</body>
+</html>
