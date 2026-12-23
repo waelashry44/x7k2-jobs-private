@@ -388,7 +388,7 @@ function render(){
   <p class="meta">🧑‍💻 ${esc(j.experience)} • 💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)} • المصدر: ${esc(j.source)}</p>
   <details><summary>ليه الرقم ده؟ (${j.match}%)</summary><p class="meta">نسبة تقديرية من مطابقة المسمى والمهارات والخبرة مع السيرة الذاتية${j.priority==='قدّم أولاً'?' — ومصنفة «قدّم أولاً»':''}. التفاصيل تحت.</p></details>
   <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p>${(()=>{const v=linkVerdict(j);return v?`<div class="verdict-line">⚖️ ${esc(v.text)}</div><p><b>رابط Muse:</b> <a href="${esc(j.url)}" target="_blank" rel="noopener">افتح ↗</a> • <b>رابط Instinct:</b> <a href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">افتح ↗</a></p>`:''})()}</details>
-  <div class="actions">${(()=>{const v=linkVerdict(j);if(!v)return `<a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>`;const ca=v.winner==='instinct'?'apply alt':'apply',cb=v.winner==='Muse'?'apply alt':'apply';return `<a class="${ca}" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم — رابط Muse ↗</a><a class="${cb}" href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">قدّم — رابط Instinct ↗</a>`})()}
+  <div class="actions">${(()=>{const v=linkVerdict(j);const post=(j.post_url&&j.post_url!==j.url)?`<a class="apply alt" href="${esc(j.post_url)}" target="_blank" rel="noopener">الإعلان على LinkedIn ↗</a>`:'';if(!v)return `<a class="apply" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم الآن ↗</a>`+post;const ca=v.winner==='instinct'?'apply alt':'apply',cb=v.winner==='Muse'?'apply alt':'apply';return `<a class="${ca}" href="${esc(j.url)}" target="_blank" rel="noopener">قدّم — رابط Muse ↗</a><a class="${cb}" href="${esc(j._instinctUrl)}" target="_blank" rel="noopener">قدّم — رابط Instinct ↗</a>`+post})()}
   <label class="chk"><input type="checkbox" data-url="${esc(j.url)}" ${c.applied?'checked':''}> قدّمت</label>
   </div>
   <details><summary>حالة وملاحظات ومشاركة</summary>
@@ -571,7 +571,7 @@ function mergeJobs(cl,ins){
   if(!matchOf.has(i))return{...a,_src:'Muse'};
   const b=ins[matchOf.get(i)];
   return{...a,_src:'both',match:Math.max(a.match||0,b.match||0),_added:[a.added_date,b.added_date].filter(Boolean).sort().pop(),
-   _instinctUrl:(b.url&&normUrl(b.url)!==normUrl(a.url))?b.url:null}});
+   _instinctUrl:(b.url&&normUrl(b.url)!==normUrl(a.url))?b.url:null,post_url:a.post_url||b.post_url||((b.url&&/linkedin\.com|lnkd\.in/.test(b.url)&&normUrl(b.url)!==normUrl(a.url))?b.url:undefined)}});
  ins.forEach((b,k)=>{if(!usedI.has(k))out.push({...b,_src:'instinct',_added:b.added_date||(typeof instinctUpdated!=='undefined'&&instinctUpdated?instinctUpdated.slice(0,10):undefined)})});
  return out;
 }
