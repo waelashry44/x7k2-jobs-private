@@ -46,6 +46,13 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 #gate input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin:14px 0;text-align:center}
 #gate button{width:100%;padding:12px;border:0;border-radius:12px;background:var(--indigo);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 #gateErr{color:#b3261e;min-height:22px}
+.tabs{display:flex;gap:8px;margin:14px 0 0}
+.tabs button{flex:1;padding:12px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;color:var(--muted)}
+.tabs button.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+.badge.src-Muse{background:#e9ecf6;color:#3d4a9e;font-weight:700}
+.badge.src-instinct{background:#e6f4ea;color:#1e7d46;font-weight:700}
+.badge.src-both{background:#faf3e0;color:#8a6414;font-weight:700}
+
 </style>
 </head>
 <body>
@@ -66,6 +73,13 @@ section.box{background:#fff;border:1px solid var(--line);border-radius:16px;padd
 <p id="extra"></p>
 <div class="chips"><button class="chip" id="export">تصدير اختياراتي</button><button class="chip" id="lock">🔒 قفل</button><label class="chip">استيراد اختيارات<input type="file" id="import" accept="application/json" hidden></label></div>
 </header>
+
+<div class="tabs" id="tabs">
+<button data-tab="all" class="on">الكل</button>
+<button data-tab="Muse">Muse</button>
+<button data-tab="instinct">Instinct</button>
+</div>
+<div class="count" id="instinctInfo"></div>
 <div class="stats" id="stats"></div>
 <div class="bar">
 <input type="search" id="q" placeholder="ابحث باسم الشركة أو المسمى أو المهارة…">
@@ -95,7 +109,7 @@ function applied(j){return !!(choices[j.url]&&choices[j.url].applied)}
 function needsFollow(j){const c=choices[j.url]||{};return c.applied&&(!c.status||c.status==='قدّمت')&&c.date&&(Date.now()-new Date(c.date))/864e5>=7}
 function appliedThisWeek(j){const c=choices[j.url]||{};return c.applied&&c.date&&(Date.now()-new Date(c.date))/864e5<7}
 function render(){
- const jobs=data.jobs;
+ const jobs=currentJobs();
  const stats=[['all',jobs.length,'إجمالي الوظائف'],['new',jobs.filter(j=>j.is_new).length,'جديد اليوم'],['applied',jobs.filter(applied).length,'قدّمت'],['pending',jobs.filter(j=>!applied(j)).length,'لسه'],['top',jobs.filter(j=>j.priority==='قدّم أولاً').length,'قدّم أولاً'],['follow',jobs.filter(needsFollow).length,'⏰ يحتاج متابعة']];
  $('stats').innerHTML=stats.map(s=>`<div class="stat ${filter===s[0]?'on':''}" data-f="${s[0]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
  $('chips').innerHTML=filters.map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}">${f[1]}</button>`).join('');
@@ -120,7 +134,7 @@ function render(){
   return `<article class="card ${c.applied?'applied':''}">
   <div class="top"><div class="ring" style="--p:${j.match}"><i>${j.match}%</i></div>
   <div><h2>${esc(j.title)}</h2><div class="co">${esc(j.company)}</div></div></div>
-  <div class="badges">${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}<span class="badge">${esc(j.track)}</span><span class="badge">${esc(j.scope)}</span><span class="badge">${esc(j.priority)}</span><span class="badge">${esc(j.listing_status||'مفتوح')}</span></div>
+  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}<span class="badge">${esc(j.track)}</span><span class="badge">${esc(j.scope)}</span><span class="badge">${esc(j.priority)}</span><span class="badge">${esc(j.listing_status||'مفتوح')}</span></div>
   <div class="meta">📍 ${esc(j.location)}<br>🧑‍💻 ${esc(j.experience)}<br>💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)}<br>المصدر: ${esc(j.source)}</div>
   <details><summary>ليه مناسبة والفجوات وطريقة التقديم</summary>
   <p><b>ليه مناسبة:</b> ${esc(j.why)}</p><p><b>الفجوات/تنبيه:</b> ${esc(j.gaps)}</p><p><b>طريقة التقديم:</b> ${esc(j.apply)}</p></details>
@@ -130,7 +144,7 @@ function render(){
   <button class="chip" data-copy="${esc(j.title)} — ${esc(j.company)} ${esc(j.url)}">نسخ ملخص</button>
   <select data-status="${esc(j.url)}">${['لم أقدّم بعد','قدّمت','مقابلة','عرض','مرفوض'].map(s=>`<option ${c.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
   <textarea class="notes" data-notes="${esc(j.url)}" rows="2" placeholder="ملاحظاتك (بتتحفظ على جهازك)">${esc(c.notes||'')}</textarea>
-  </article>`}).join(''):'<div class="empty">مفيش وظائف مطابقة للفلتر ده.</div>';
+  </article>`}).join(''):(tab==='instinct'&&!(instinctJobs||[]).length?'<div class="empty">Instinct لسه مرفعش حاجه.<br><a href="upload.html">صفحة الرفع</a></div>':'<div class="empty">مفيش وظائف مطابقة للفلتر ده.</div>');
  document.querySelectorAll('input[type=checkbox][data-url]').forEach(e=>e.onchange=()=>{
   const u=e.dataset.url;choices[u]={...(choices[u]||{}),applied:e.checked,status:e.checked?'قدّمت':'لم أقدّم بعد',date:e.checked?new Date().toISOString().slice(0,10):null};save();render()});
  document.querySelectorAll('[data-status]').forEach(e=>e.onchange=()=>{
@@ -159,14 +173,14 @@ async function deriveKey(pw,d){
 }
 function showData(d){
  data=d; document.getElementById('gate').style.display='none';
- $('updated').textContent='آخر تحديث: '+d.updated; render();
+ $('updated').textContent='آخر تحديث: '+d.updated; render(); fetchInstinct();
 }
 async function tryUnlock(pw){
  try{
   const d=await fetchEnc(); const key=await deriveKey(pw,d);
   const obj=await decryptWith(key,d);
   const jwk=await crypto.subtle.exportKey('jwk',key);
-  localStorage.setItem('jobs-key-v1',JSON.stringify(jwk));
+  localStorage.setItem('jobs-key-v1',JSON.stringify(jwk));localStorage.setItem('jobs-pw-v1',pw);
   showData(obj);
  }catch(e){ $('gateErr').textContent='كلمة السر غير صحيحة'; }
 }
@@ -181,7 +195,49 @@ async function autoUnlock(){
 $('unlock').onclick=()=>tryUnlock($('pw').value);
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock($('pw').value)});
 autoUnlock();
-document.getElementById('lock').onclick=()=>{localStorage.removeItem('jobs-key-v1');location.reload()};
+document.getElementById('lock').onclick=()=>{localStorage.removeItem('jobs-key-v1');localStorage.removeItem('jobs-pw-v1');location.reload()};
+
+// ---- Instinct tab (merged view) ----
+const BOARD='dotnet', SB='https://rvukrayjxnbfqdkpmovx.supabase.co', ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2dWtyYXlqeG5iZnFka3Btb3Z4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzA4';
+let tab='all', instinctJobs=null, instinctUpdated=null;
+try{const c=JSON.parse(localStorage.getItem('instinct-cache-'+BOARD)||'null');
+ if(c){instinctJobs=c.jobs;instinctUpdated=c.updated_at}}catch(e){}
+function normUrl(u){try{const x=new URL(u);return (x.origin+x.pathname).toLowerCase().replace(/\/$/,'')}catch(e){return String(u||'').trim().toLowerCase().replace(/\/$/,'')}}
+function jobKey(j){return j.url?normUrl(j.url):(String(j.title||'')+'|'+String(j.company||'')).toLowerCase()}
+function currentJobs(){
+ const cl=(data.jobs||[]).map(j=>({...j,_src:'Muse'}));
+ const ins=(instinctJobs||[]).map(j=>({...j,_src:'instinct'}));
+ if(tab==='Muse')return cl;
+ if(tab==='instinct')return ins;
+ const map=new Map();
+ for(const j of cl)map.set(jobKey(j),j);
+ for(const j of ins){const k=jobKey(j);
+  if(map.has(k)){const e=map.get(k);e._src='both';e.match=Math.max(e.match||0,j.match||0)}
+  else map.set(k,j)}
+ return [...map.values()];
+}
+async function fetchInstinct(){
+ const pw=localStorage.getItem('jobs-pw-v1');
+ const info=$('instinctInfo');
+ if(!pw){info.innerHTML='تاب Instinct محتاج تأكيد كلمة السر مرة واحدة: <button class="chip" id="instinctPwBtn">تأكيد</button>';
+  $('instinctPwBtn').onclick=()=>{const p=prompt('اكتب كلمة سر الصفحة');if(p){localStorage.setItem('jobs-pw-v1',p);fetchInstinct()}};return}
+ try{
+  const r=await fetch(SB+'/rest/v1/rpc/instinct_fetch',{method:'POST',
+   headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},
+   body:JSON.stringify({p_password:pw,p_board:BOARD})});
+  if(!r.ok)throw new Error(r.status);
+  const d=await r.json();
+  instinctJobs=d.jobs||[];instinctUpdated=d.updated_at;
+  localStorage.setItem('instinct-cache-'+BOARD,JSON.stringify(d));
+  info.textContent=instinctJobs.length?`Instinct رفع ${instinctJobs.length} وظيفة — آخر رفع: ${instinctUpdated?new Date(instinctUpdated).toLocaleString('ar-EG'):''}`:'';
+ }catch(e){info.textContent=instinctJobs?'تعذر تحديث بيانات Instinct دلوقتي — ظاهر آخر نسخة محفوظة.':'بيانات Instinct لسه مش متاحة.'}
+ render();
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+ tab=b.dataset.tab;
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ render();
+});
 
 </script>
 </body>
