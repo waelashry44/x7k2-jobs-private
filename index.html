@@ -157,7 +157,7 @@ let data={jobs:[],logs:[],sources:[],excluded_examples:[]};
 let choices=JSON.parse(localStorage.getItem(KEY)||'{}');
 let filter='all',srcFilter='all',modeFilter='all',hideApplied=false,showDeleted=false,lastList=[],newToMe=new Set(),seenReady=false,page=1,lastStateKey='';const PAGE_SIZE=20;
 const modeFilters=[['all','كل الأنماط'],['remote','🏠 ريموت'],['onsite','🏢 حضوري'],['hybrid','🔀 هجين']];
-const filters=[['all','الكل'],['newtome','✨ جديد عليّا'],['new','🆕 جديد اليوم'],['applied','قدّمت'],['pending','لسه ما قدّمتش'],['top','قدّم أولاً'],['follow','⏰ يحتاج متابعة'],['salary','💰 فيه راتب معلن'],['official','🏛️ رابط رسمي']];
+const filters=[['all','الكل'],['newtome','✨ جديد عليّا'],['new','🆕 جديد اليوم'],['applied','قدّمت'],['pending','لسه ما قدّمتش'],['top','قدّم أولاً'],['follow','⏰ يحتاج متابعة'],['salary','💰 فيه راتب معلن'],['official','🏛️ رابط رسمي'],['short','⏱ عقود قصيرة (<سنة)']];
 const srcFilters=[['all','الكل'],['Muse','Muse بس'],['instinct','Instinct بس'],['both','مشترك']];
 const $=id=>document.getElementById(id);
 function save(){localStorage.setItem(KEY,JSON.stringify(choices));_choiceIdx=null}
@@ -319,7 +319,7 @@ function refreshNewToMe(final){
   localStorage.setItem(SEEN_KEY,JSON.stringify({keys:jobs.map(seenKey),lastVisit:Date.now()}));
   newToMe=new Set();seenReady=true;renderBanner();return;}
  const seen=new Set(stored.keys||[]);
- newToMe=new Set(jobs.filter(j=>!seen.has(seenKey(j))).map(seenKey));
+ newToMe=new Set(jobs.filter(j=>!isShortContract(j)&&!seen.has(seenKey(j))).map(seenKey));
  seenReady=true;renderBanner();}
 function markSeen(){
  const jobs=allMerged();
@@ -359,12 +359,26 @@ function workModes(j){
 function recentTs(j){
  const cands=[j.added_date,j._added].filter(Boolean).map(d=>Date.parse(d)).filter(n=>!isNaN(n));
  return cands.length?Math.max(...cands):0;}
+function shortContractMonths(j){
+ if(j.contract_months!=null){const n=+j.contract_months;return n>0&&n<12?n:0}
+ if(j.short_contract)return 1;
+ const t=[j.title,j.why,j.gaps,j.experience,j.posted,j.location,j.apply].filter(Boolean).join(' ');
+ let m=t.match(/عقد\s*(?:قصير\s*)?(\d{1,2})\s*(?:أشهر|شهرًا|شهرا|شهر|شهور)/)
+   ||t.match(/(\d{1,2})\s*أشهر\s*(?:عقد|contract)/i)
+   ||t.match(/\((\d{1,2})\s*[- ]?months?\)/i)
+   ||t.match(/(\d{1,2})\s*[- ]months?\s+(?:contract|consultant|engagement)/i)
+   ||t.match(/contract[^.\d]{0,20}(\d{1,2})\s*[- ]?months?/i);
+ if(!m)return 0;const n=+m[1];return n>0&&n<12?n:0;}
+function isShortContract(j){return shortContractMonths(j)>0}
 function render(){
- const jobs=currentJobs();
- const stats=[['all',jobs.length,'إجمالي الوظائف'],['new',jobs.filter(j=>j.is_new).length,'جديد اليوم'],['applied',jobs.filter(applied).length,'قدّمت'],['pending',jobs.filter(j=>!applied(j)).length,'لسه'],['top',jobs.filter(j=>j.priority==='قدّم أولاً').length,'قدّم أولاً'],['follow',jobs.filter(needsFollow).length,'⏰ يحتاج متابعة']];
+ const jobsAll=currentJobs();
+ const shortJobs=jobsAll.filter(isShortContract);
+ const mainJobs=jobsAll.filter(j=>!isShortContract(j));
+ const jobs=filter==='short'?shortJobs:mainJobs;
+ const stats=[['all',mainJobs.length,'إجمالي رئيسي'],['short',shortJobs.length,'⏱ عقود قصيرة'],['new',mainJobs.filter(j=>j.is_new).length,'جديد اليوم'],['applied',mainJobs.filter(applied).length,'قدّمت'],['pending',mainJobs.filter(j=>!applied(j)).length,'لسه'],['top',mainJobs.filter(j=>j.priority==='قدّم أولاً').length,'قدّم أولاً'],['follow',mainJobs.filter(needsFollow).length,'⏰ يحتاج متابعة']];
  $('stats').innerHTML=stats.map(s=>`<div class="stat ${filter===s[0]?'on':''}" data-f="${s[0]}" role="button" tabindex="0" aria-pressed="${filter===s[0]}" aria-label="فلتر ${s[2]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('');
- $('chips').innerHTML=filters.map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}</button>`).join('');
- $('quickChips').innerHTML=[['newtome','✨ جديد عليّا'],['top','⭐ قدّم أولاً'],['follow','⏰ متابعة']].map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}${f[0]==='follow'&&jobs.filter(needsFollow).length?' ('+jobs.filter(needsFollow).length+')':''}</button>`).join('');
+ $('chips').innerHTML=filters.map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}${f[0]==='short'?' ('+shortJobs.length+')':''}</button>`).join('');
+ $('quickChips').innerHTML=[['newtome','✨ جديد عليّا'],['top','⭐ قدّم أولاً'],['follow','⏰ متابعة']].map(f=>`<button class="chip ${filter===f[0]?'on':''}" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[1]}${f[0]==='newtome'&&newToMe.size?' ('+newToMe.size+')':''}${f[0]==='follow'&&mainJobs.filter(needsFollow).length?' ('+mainJobs.filter(needsFollow).length+')':''}</button>`).join('');
  const activeN=(filter!=='all')+(tab==='all'&&srcFilter!=='all')+(modeFilter!=='all')+hideApplied+!!$('track').value+!!$('scope').value+($('sort').value!=='match')+!!$('q').value.trim();
  const fbadge=$('filterBadge');fbadge.hidden=!activeN;fbadge.textContent=activeN;
  $('srcChips').style.display=tab==='all'?'flex':'none';
@@ -373,13 +387,14 @@ function render(){
  $('modeChips').innerHTML=modeFilters.map(f=>`<button class="chip ${modeFilter===f[0]?'on':''}" data-mode="${f[0]}" aria-pressed="${modeFilter===f[0]}">${f[1]}</button>`).join('');
  document.querySelectorAll('[data-mode]').forEach(e=>e.onclick=()=>{modeFilter=e.dataset.mode;render()});
  document.querySelectorAll('[data-f]').forEach(e=>{e.onclick=()=>{filter=e.dataset.f;render()};e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();filter=e.dataset.f;render()}}});
- $('extra').innerHTML=`قدّمت ${jobs.filter(applied).length} من ${jobs.length} • هذا الأسبوع: ${jobs.filter(appliedThisWeek).length} • مقابلات/عروض: ${jobs.filter(j=>['مقابلة','عرض'].includes(choiceFor(j).status)).length} `+
-     (jobs.filter(needsFollow).length?`<button class="chip" id="followBtn">⏰ يحتاج متابعة (${jobs.filter(needsFollow).length})</button>`:'');
+ $('extra').innerHTML=`قدّمت ${mainJobs.filter(applied).length} من ${mainJobs.length} رئيسي • عقود قصيرة مخفية: ${shortJobs.length} • هذا الأسبوع: ${mainJobs.filter(appliedThisWeek).length} • مقابلات/عروض: ${mainJobs.filter(j=>['مقابلة','عرض'].includes(choiceFor(j).status)).length} `+
+     (mainJobs.filter(needsFollow).length?`<button class="chip" id="followBtn">⏰ يحتاج متابعة (${mainJobs.filter(needsFollow).length})</button>`:'');
  const fb=$('followBtn');if(fb)fb.onclick=()=>{filter='follow';render()};
  const td=$('toggleDeleted');if(td){td.textContent=(showDeleted?'إخفاء المحذوفة':'🗑 المحذوفة')+' ('+deletedCount()+')';td.setAttribute('aria-pressed',String(showDeleted));td.classList.toggle('on',showDeleted)}
- $('prog').style.width=(jobs.length?jobs.filter(applied).length/jobs.length*100:0)+'%';
+ $('prog').style.width=(mainJobs.length?mainJobs.filter(applied).length/mainJobs.length*100:0)+'%';
  const q=$('q').value.trim().toLowerCase(),tr=$('track').value,sc=$('scope').value;
  let list=jobs.filter(j=>{
+  if(filter==='short'?!isShortContract(j):isShortContract(j))return false;
   if(filter==='new'&&!j.is_new)return false;
   if(filter==='applied'&&!applied(j))return false;
   if(filter==='pending'&&applied(j))return false;
@@ -408,13 +423,13 @@ function render(){
  const pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
  if(page>pages)page=pages;
  const shown=list.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
- $('count').textContent=list.length?`صفحة ${page} من ${pages} • ${list.length} وظيفة`:`0 / ${jobs.length}`;
+ $('count').textContent=list.length?`صفحة ${page} من ${pages} • ${list.length} وظيفة${filter!=='short'&&shortJobs.length?' • ⏱ '+shortJobs.length+' عقد قصير في الفلتر':''}`:`0 / ${jobs.length}`;
  $('list').innerHTML=list.length?shown.map(j=>{
   const c=choiceFor(j);
   return `<article class="card ${c.applied?'applied':''} ${isDeleted(j)?'deleted':''}">
   <div class="top"><div class="ring" style="--p:${j.match}"><i>${j.match}%</i></div>
   <div><h2>${esc(j.title)}</h2><div class="co">${esc(j.company)}</div></div></div>
-  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">${esc(v.short)}</span>`:''})()}${isNewToMe(j)?'<span class="badge new">✨ جديد عليّا</span>':''}${deadlineBadge(j)}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}${c.applied&&j._src==='both'?'<span class="badge dup">✓ قدّمت عليها قبل كده</span>':''}${j.priority==='قدّم أولاً'?'<span class="badge new">⭐ قدّم أولاً</span>':''}${j.listing_status&&j.listing_status!=='مفتوح'?`<span class="badge">${esc(j.listing_status)}</span>`:''}</div>
+  <div class="badges">${j._src==='both'?'<span class="badge src-both">Muse + Instinct</span>':j._src==='instinct'?'<span class="badge src-instinct">Instinct</span>':'<span class="badge src-Muse">Muse</span>'}${(()=>{const v=linkVerdict(j);return v?`<span class="badge verdict">${esc(v.short)}</span>`:''})()}${isNewToMe(j)?'<span class="badge new">✨ جديد عليّا</span>':''}${deadlineBadge(j)}${j.is_new?'<span class="badge new">🆕 جديد اليوم</span>':''}${needsFollow(j)?'<span class="badge new">⏰ يحتاج متابعة</span>':''}${c.applied&&j._src==='both'?'<span class="badge dup">✓ قدّمت عليها قبل كده</span>':''}${isShortContract(j)?`<span class="badge dl-amber">⏱ عقد قصير: ${shortContractMonths(j)} أشهر</span>`:''}${j.priority==='قدّم أولاً'?'<span class="badge new">⭐ قدّم أولاً</span>':''}${j.listing_status&&j.listing_status!=='مفتوح'?`<span class="badge">${esc(j.listing_status)}</span>`:''}</div>
   <div class="meta">📍 ${esc(j.location)}${hasSalary(j)?' • 💰 '+esc(j.salary):''}</div>
   <details><summary>التفاصيل</summary>
   <p class="meta">🧑‍💻 ${esc(j.experience)} • 💰 ${esc(j.salary)}<br>🗓️ ${esc(j.posted)} • المصدر: ${esc(j.source)}</p>
@@ -500,7 +515,7 @@ function copyText(t,btn){const done=()=>{if(btn){const o=btn.textContent;btn.tex
 function fallbackCopy(t,done){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();
  try{document.execCommand('copy')}catch(e){}ta.remove();done&&done();}
 $('copyToday').onclick=e=>{
- const top=allMerged().filter(j=>!applied(j)).sort((a,b)=>(b.match||0)-(a.match||0)).slice(0,10);
+ const top=allMerged().filter(j=>!applied(j)&&!isShortContract(j)).sort((a,b)=>(b.match||0)-(a.match||0)).slice(0,10);
  const lines=top.map((j,i)=>{let link=bestLink(j);
   if(String(link).startsWith('mailto:'))link='إيميل: '+link.slice(7).split('?')[0];
   return `${i+1}. ${j.title} — ${j.company} (${j.match}%)\n${link}`});
@@ -646,8 +661,9 @@ async function fetchInstinct(){
   refreshNewToMe(true);
   const cl=(data.jobs||[]).length,ins=instinctJobs.length,
    merged=visibleJobs(mergeJobs(data.jobs||[],instinctJobs||[])),
-   both=merged.filter(j=>j._src==='both').length;
-  info.innerHTML=`<span id="compareLine">Muse ${cl} • Instinct ${ins} • مشترك ${both} • الكل ${merged.length}</span>`+
+   both=merged.filter(j=>j._src==='both').length,
+   shortN=merged.filter(isShortContract).length;
+  info.innerHTML=`<span id="compareLine">Muse ${cl} • Instinct ${ins} • مشترك ${both} • رئيسي ${merged.length-shortN} • ⏱ عقود قصيرة ${shortN}</span>`+
    (instinctUpdated?` • آخر رفع Instinct: ${new Date(instinctUpdated).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}`:'');
  }catch(e){refreshNewToMe(true);info.textContent=instinctJobs?'تعذر تحديث بيانات Instinct دلوقتي — ظاهر آخر نسخة محفوظة (offline cache).':'بيانات Instinct لسه مش متاحة.'}
  render();
