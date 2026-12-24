@@ -150,6 +150,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <div id="toast" role="status"></div>
 <script>
 const KEY='dotnet-jobs-choices-v1';
+const BOARD_ID=KEY.startsWith('af-')?'android':'dotnet';
+const AUTH_KEY='jobs-key-'+BOARD_ID+'-v1',AUTH_PW='jobs-pw-'+BOARD_ID+'-v1';
+function authPw(){const p=localStorage.getItem(AUTH_PW);if(p)return p;const l=localStorage.getItem('jobs-pw-v1');if(l)localStorage.setItem(AUTH_PW,l);return l}
 let data={jobs:[],logs:[],sources:[],excluded_examples:[]};
 let choices=JSON.parse(localStorage.getItem(KEY)||'{}');
 let filter='all',srcFilter='all',modeFilter='all',hideApplied=false,showDeleted=false,lastList=[],newToMe=new Set(),seenReady=false,page=1,lastStateKey='';const PAGE_SIZE=20;
@@ -538,22 +541,26 @@ async function tryUnlock(pw){
   const d=await fetchEnc(); const key=await deriveKey(pw,d);
   const obj=await decryptWith(key,d);
   const jwk=await crypto.subtle.exportKey('jwk',key);
-  localStorage.setItem('jobs-key-v1',JSON.stringify(jwk));localStorage.setItem('jobs-pw-v1',pw);
+  localStorage.setItem(AUTH_KEY,JSON.stringify(jwk));localStorage.setItem(AUTH_PW,pw);
   showData(obj);
  }catch(e){ $('gateErr').textContent='كلمة السر غير صحيحة'; }
 }
 async function autoUnlock(){
- const saved=localStorage.getItem('jobs-key-v1');
- if(!saved) return;
- try{
-  const key=await crypto.subtle.importKey('jwk',JSON.parse(saved),{name:'AES-GCM',length:256},true,['decrypt']);
-  showData(await decryptWith(key,await fetchEnc()));
- }catch(e){ localStorage.removeItem('jobs-key-v1'); }
+ const enc=await fetchEnc().catch(()=>null); if(!enc) return;
+ for(const cand of [{k:AUTH_KEY,legacy:false},{k:'jobs-key-v1',legacy:true}]){
+  const saved=localStorage.getItem(cand.k); if(!saved) continue;
+  try{
+   const key=await crypto.subtle.importKey('jwk',JSON.parse(saved),{name:'AES-GCM',length:256},true,['decrypt']);
+   const obj=await decryptWith(key,enc);
+   if(cand.legacy){localStorage.setItem(AUTH_KEY,saved);authPw();}
+   showData(obj); return;
+  }catch(e){ if(!cand.legacy) localStorage.removeItem(AUTH_KEY); }
+ }
 }
 $('unlock').onclick=()=>tryUnlock($('pw').value);
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock($('pw').value)});
 autoUnlock();
-document.getElementById('lock').onclick=()=>{localStorage.removeItem('jobs-key-v1');localStorage.removeItem('jobs-pw-v1');location.reload()};
+document.getElementById('lock').onclick=()=>{const bk=localStorage.getItem(AUTH_KEY);if(bk&&localStorage.getItem('jobs-key-v1')===bk){localStorage.removeItem('jobs-key-v1');localStorage.removeItem('jobs-pw-v1')}localStorage.removeItem(AUTH_KEY);localStorage.removeItem(AUTH_PW);location.reload()};
 
 // ---- Instinct tab (merged view) ----
 const BOARD='dotnet', SB='https://rvukrayjxnbfqdkpmovx.supabase.co', ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2dWtyYXlqeG5iZnFka3Btb3Z4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzA4ODcsImV4cCI6MjExMTM0Njg4N30.8xpSyh2Cuj6A_gRzmSrBequQL9CFir4Hm_5S7nkVkrg';
@@ -623,11 +630,11 @@ function currentJobs(){
  return visibleJobs(mergeJobs(data.jobs||[],instinctJobs||[]));
 }
 async function fetchInstinct(){
- const pw=localStorage.getItem('jobs-pw-v1');
+ const pw=authPw();
  if(!instinctJobs)$('instinctInfo').innerHTML='<div class="skel" aria-label="جاري تحميل بيانات Instinct"></div><div class="skel" style="width:60%"></div>';
  const info=$('instinctInfo');
  if(!pw){refreshNewToMe(true);info.innerHTML='تاب Instinct محتاج تأكيد كلمة السر مرة واحدة: <button class="chip" id="instinctPwBtn">تأكيد</button>';
-  $('instinctPwBtn').onclick=()=>{const p=prompt('اكتب كلمة سر الصفحة');if(p){localStorage.setItem('jobs-pw-v1',p);fetchInstinct()}};return}
+  $('instinctPwBtn').onclick=()=>{const p=prompt('اكتب كلمة سر الصفحة');if(p){localStorage.setItem(AUTH_PW,p);fetchInstinct()}};return}
  try{
   const r=await fetch(SB+'/rest/v1/rpc/instinct_fetch',{method:'POST',
    headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},
